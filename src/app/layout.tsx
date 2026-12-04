@@ -68,13 +68,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <NuqsAdapter>
           <Providers authConfigured={!demo && !!supabaseConfig()} production={isProductionDeployment()} demo={demo}>
             <ScrollRestoration />
-            <Suspense fallback={<div className="h-[var(--nav-h)] border-b border-line" />}>
-              <Navbar />
-            </Suspense>
+            <div className="site-chrome">
+              <Suspense fallback={<div className="h-[var(--nav-h)] border-b border-line" />}>
+                <Navbar />
+              </Suspense>
+            </div>
             {children}
-            <Footer />
-            <CommandPalette />
-            <AssistantRail />
+            <div className="site-chrome">
+              <Footer />
+              <CommandPalette />
+              <AssistantRail />
+            </div>
           </Providers>
         </NuqsAdapter>
       </body>

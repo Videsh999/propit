@@ -3,7 +3,7 @@
 | Phase | Reviewable deliveries | Status |
 | --- | --- | --- |
 | 0. Audit | Repository, public benchmark, requirements, architecture, design and release sequence | Documented in this directory |
-| 1. Foundation | MFA and scoped staff roles, seller intake, audit history, published source report. Follow with isolated staging, organization membership and project/developer review | First staff slice in development |
+| 1. Foundation | MFA and scoped staff roles, seller intake, audit history, published source report. Follow with isolated staging, organization membership and project/developer review | First staff slice implemented on the development branch. Staging acceptance pending |
 | 2. Customer experience | Navigation, natural search, financial planning, project/locality/detail improvements and comparisons | Existing search and comparison are the baseline |
 | 3. Operations | Evidence workflows, secure uploads, CRM, governed import, support, CMS | Pending data and operational ownership |
 | 4. Intelligence | Price comparables, real-route LifeMap, Future Radar, provenance-based Passport, Decision Lab | Depends on source rights and evidence quality |

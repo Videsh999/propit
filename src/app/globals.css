@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+.site-chrome { display: contents; }
+body:has([data-staff-workspace]) .site-chrome { display: none; }
+
 :root {
   --paper: #faf8f4;
   --paper-raised: #fffdf9;

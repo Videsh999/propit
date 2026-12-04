@@ -19,9 +19,13 @@ export async function proxy(request: NextRequest) {
   forwarded.set("Content-Security-Policy", policy);
   const demo = isDemoDeployment();
   const customerRoute = /^\/(?:auth(?:\/|$)|api\/(?:account(?:\/|$)|meetings(?:\/|$)|listings(?:\/|$)))/.test(request.nextUrl.pathname);
-  let response = demo && customerRoute
-    ? NextResponse.json({ error: "Accounts and enquiries are unavailable in this demo.", code: "demo_unavailable" }, { status: 503, headers: { "Cache-Control": "private, no-store" } })
-    : NextResponse.next({ request: { headers: forwarded } });
+  const staffRoute = /^\/admin(?:\/|$)/.test(request.nextUrl.pathname);
+  let response = NextResponse.next({ request: { headers: forwarded } });
+  if (demo && staffRoute) {
+    response = NextResponse.json({ error: "Page unavailable." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+  } else if (demo && customerRoute) {
+    response = NextResponse.json({ error: "Accounts and enquiries are unavailable in this demo.", code: "demo_unavailable" }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+  }
   const config = demo ? null : supabaseConfig();
   // Avoid an auth network trip for anonymous browsing and static assets.
   if (config && request.cookies.getAll().some(cookie => cookie.name.startsWith("sb-"))) {
@@ -45,7 +49,8 @@ export async function proxy(request: NextRequest) {
   }
   response.headers.set("Content-Security-Policy", policy);
   if (documentReader) response.headers.set("X-Frame-Options", "SAMEORIGIN");
-  if (!isProductionDeployment()) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (staffRoute) response.headers.set("Cache-Control", "private, no-store");
+  if (staffRoute || !isProductionDeployment()) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 

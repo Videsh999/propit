@@ -229,5 +229,8 @@ demonstrate the product end to end against real geography. They are not live mar
 
 Implemented: email/Google sign-in, private account sync, pending viewing and seller submissions,
 approved catalog publication, request protection and CI checks. Hosted configuration and real-provider
-acceptance tests must pass before launch. Document verification, payments, dispatch to builders and
-an admin dashboard are not implemented.
+acceptance tests must pass before launch. Document verification, payments and dispatch to builders are still planned.
+
+The PropIT 2.0 development branch adds the first Command Center workflow at `/admin`.
+See the [implementation tracker](docs/propit-2/IMPLEMENTATION_ROADMAP.md) and
+[staff setup](docs/propit-2/ADMIN_PANEL_SPECIFICATION.md) for the audit, scope and isolated testing steps.

@@ -3,6 +3,7 @@ const base = process.env.SMOKE_BASE ?? "http://127.0.0.1:3005";
 const request = (path, init) => fetch(base + path, { ...init, signal: AbortSignal.timeout(20_000) });
 const json = async path => { const r = await request(path); assert.equal(r.status, 200, path); return r.json(); };
 const health = await json("/api/health");
+assert.equal((await request("/admin")).status, 404, "The public demo does not expose staff routes");
 assert.equal(health.status, "demo"); assert.equal(health.productionReady, false); assert.equal(health.demoReady, true);
 const all = await json("/api/properties?type=buy&limit=2");
 assert.ok(all.total > 0); assert.ok(all.items[0].slug);
