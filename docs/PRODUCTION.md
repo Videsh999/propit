@@ -1,5 +1,22 @@
 # PropIT production runbook
 
+## Verified setup — 25 November 2026
+
+The PropIT project is `axxpkrjzgkyychswjwqr` (Singapore). The authenticated Supabase dashboard can access it; the existing MCP connection still lacks permission for this project.
+
+Applied `supabase/migrations/202611210001_customer_platform.sql` through the dashboard SQL editor after confirming that the public/private schemas contained no application tables. The editor contents were compared with the reviewed 7,224-character file before execution. The transaction returned success. A subsequent database query confirmed all five application tables with RLS enabled, six public policies, server access to request protection, and no anonymous access to the budget function or customer access to catalog publishing. No customer or property records were fabricated. This was a manual SQL application; reconcile migration history before a future CLI push rather than rerunning the table-creation migration.
+
+Saved Site URL: `https://propit-nine.vercel.app`. Saved exact `/auth/callback` and `/auth/confirm` redirect URLs for that origin, `http://127.0.0.1:3004`, and `http://localhost:3004`. No wildcard redirect patterns were added. Email sign-in and confirmation are enabled; anonymous sign-ins remain disabled.
+
+Outstanding before a customer release:
+
+- No property catalog has been supplied or published. Choose an approved real-data source, explicitly approve an empty catalog, or request a labelled demonstration release.
+- Google OAuth is disabled, with no client ID or client secret configured. A launch with a different sign-in scope requires an explicit product decision.
+- Custom SMTP is disabled. Supabase's default sender only delivers to organization-team addresses and is unsuitable for public customer magic links. Configure a verified email sender and run a real owned-account delivery test.
+- The latest production build previously failed these dependencies. A further production redeploy was rejected by automatic approval review while the catalogue and login services remain incomplete; it was not retried by another method.
+
+The UI preview at `https://propit-26q5aja1c-videsh999s-projects.vercel.app/` is READY on commit `d4487fb`, labelled as preview inventory and noindexed. This is not a successful production release. The compatibility change passed 28 tests, lint, TypeScript, a production bundle build and GitHub checks on Node 22/24. The browser bundle test confirmed that the public integration key is mapped and the server secret is absent from all 49 client JavaScript chunks.
+
 ## Release status
 
 The application now has Supabase email/Google sign-in, per-account saved homes, projects and searches,
