@@ -1,5 +1,7 @@
 # Implementation roadmap and tracker
 
+The [requirements tracker](REQUIREMENTS_TRACKER.md) maps the complete master brief and all Command Center modules to their current status.
+
 | Phase | Reviewable deliveries | Status |
 | --- | --- | --- |
 | 0. Audit | Repository, public benchmark, requirements, architecture, design and release sequence | Documented in this directory |

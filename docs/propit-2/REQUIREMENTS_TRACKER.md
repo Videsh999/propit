@@ -1,0 +1,77 @@
+# PropIT 2.0 requirements tracker
+
+Each numbered section from the master brief appears below. Module A through P has its own row. **Partial** means only the listed baseline exists. **Planned** means the workflow has yet to be built. **External dependency** names work whose acceptance requires a real source, provider or staging environment. The public site currently runs the earlier demo. Staff work is on the development branch.
+
+## Product and customer experience
+
+| Brief | Capability | Status and acceptance work |
+| --- | --- | --- |
+| 1 | Advance existing PropIT into an original real estate intelligence product | In progress. Track each delivery here. Success is a usable, evidence-based workflow, measured in staging before release. |
+| 2 | Repository and competitor audit, preserved functionality, protected production | Phase 0 delivered. Reviewed public Rezy entry points and the existing app. Private or paid competitor workflows and a fresh hosted schema inspection could not be verified. Maintain isolated branch and staging for every change. |
+| 3 | Discover, understand, verify, compare, invest, connect, transact, manage | Partial. Discovery and comparison exist. Financial scenarios and staff review are first steps toward the remaining pillars. |
+| 4 | Editorial type, forest/ivory/charcoal, dark mode, spacing, photos/icons, charts, interaction and responsive states | Partial. Staff theme, focus states, empty/loading/error states and reduced motion exist. Extend tokens through public pages, standardize spacing, refine transitions, and check all breakpoints and contrast. |
+| 5 | Discover, Map, Intelligence, Verify, Workspace and secondary navigation | Partial. Existing nav and Command/Ctrl+K palette. Add primary architecture, tools and saved-search results, and role/intent-based navigation as those modules become usable. |
+| 6 | Conversational homepage, atlas, buy/rent/invest/explore, recommendations, recent activity, market/upcoming/developer/editorial content, lifestyle and onboarding | Partial. Atlas, buy/rent, projects/localities, natural query parse and browse as guest work. Add consent-based recommendations, review standards, onboarding and evidence-backed highlights. |
+| 7 | Tool-driven text/voice/document assistant in English, Telugu and Hindi | Partial. Existing catalog, map and anchor tools, context, comparisons, sources, EMI and deterministic local fallback. Add consented memory, multilingual evaluations, voice and OCR, detailed reports, finance, negotiation, visit confirmation and source freshness/confidence. Provider and licensed evidence required. |
+| 8 | LifeMap with prioritized everyday destinations, mode/time-based road routing, isochrones, route comparison, weights and explainable constraint changes | Partial. Existing anchors, score, Livable Zone and explicit relaxation. ORS adapter exists. Add mode and time-of-day coverage, transit where available, measured road legs, multi-anchor route geometry and clear uncertainty. |
+| 9 | City map layers, 2D/optional 3D, viewport queries and basemap fallbacks | Partial. MapLibre, clustered property points, localities, roads, POIs and fallback basemaps. Add projects, upcoming/developer activity, thematic ask/rent, proposed metro, traffic, floods, buffers, planning, construction, population and infrastructure from versioned licensed sources. |
+| 10 | Project intelligence covering documents, units, construction, prices, ownership costs, nearby development, comparisons and evidence | Partial. Galleries, configurations, amenities, specs, location, plans when supplied, asking-price insights and sources. Add tower/unit availability, construction and possession milestones, genuine approvals, authorized transactions, ownership costs and evidence-based summaries. |
+| 11 | Optional 3D tower, floor and unit selection, orientation, sunlight/views, 2D fallback | Planned. Requires actual optimized GLB/glTF and linked inventory. Clearly label simulations and estimated views. |
+| 12 | Property Passport, stable property identity, authorized claims, history and scoped sharing | Planned. Needs unit identity, owner/agent authorization, inspections, construction, transaction and maintenance evidence, private documents, fingerprints and a public QR summary with no private data. |
+| 13 | Verify workspace for real source checks, private documents, OCR and professional review | Planned. Add RERA, developer, ownership, EC, deed, plans, occupancy/completion, land use and tax checklist. Build private intake, consistency checks, expiry reminders and human signoff. |
+| 14 | Price intelligence, comparable evidence, guideline values, histories, yield, ranges, freshness and confidence | Partial. Current figures are asking-price and modelled indicators. Add licensed actual transactions, guideline feeds, valid comparable filters, change history, confidence and out-of-sample accuracy checks. |
+| 15 | Future Radar and locality subscriptions | Planned. Collect source-linked RERA registrations, projects, road/metro, employment, retail, schools, hospitals and planning announcements. Date and distinguish proposed from confirmed. Model effects with assumptions. |
+| 16 | Developer intelligence, delivery evidence, sourced scores and correction requests | Partial. Public developer profiles and project portfolio exist. Staff prose corrections are the current increment. Add scoped metrics, disclosure and delivery history, verified feedback, team submission and independent scoring methodology. |
+| 17 | Compare properties, projects, developers and localities, costs, fit, evidence and sharing | Partial. Property compare and assistant explanations exist. Add other entity types, weighted affordability/travel/evidence comparisons, meaningful-difference filters and exports. |
+| 18 | Financial planning across EMI, affordability, down payment, taxes/fees, interiors, maintenance, yield, cash flow, prepayment, sensitivity, break-even and 5/10/20-year costs | Partial. EMI and rent-versus-buy models exist. Add independent editable inputs and versioned jurisdiction rules with reliable sources. Keep assumptions and scenarios visible. |
+| 19 | Floor plan analysis, measurement, comparison and optional preferences | Partial. Viewer handles supplied plans. Add scale-aware measurements, rooms/circulation, accessibility, furniture and orientation, comparison and optional Vastu preference. Separate drawings, computed values and AI suggestions. |
+| 20 | Decision Lab for life, location, interest, rental/resale, construction and maintenance changes | Planned. Compare shortlisted homes across explicit scenarios and explain sensitivity. |
+| 21 | Family workspace, private notes, voting, sharing, visits and reports | Planned. Requires invitations, workspace memberships, granular grant and consent model, activity history and shared/private separation. |
+| 22 | Reverse marketplace with requirements, matched offers, verified inventory, expiry and private contact | Planned. Verify businesses and consent, then implement matching, spam controls, comparisons, communications, negotiation, response feedback and buyer-controlled disclosure. |
+| 23 | Verified transaction workspace from shortlist and enquiry through visits, offer, diligence, financing, registration, handover and aftercare | Partial. Enquiry persistence exists. Add staged responsibilities, evidence, reminders, communication and approved provider integrations. |
+| 24 | Community Q&A, verified reviews, reliability, updates, polls and reporting | Partial. Evidence-linked Community Buzz accepts approved catalogue updates. Add identity-scoped resident verification, interactive moderation, reporting and independent review operations. |
+| 25 | Customer dashboard, history, recommendations, saved items, alerts, workspace, visits, documents, financial plans, passports and privacy | Partial. Profile, browser shortlist and customer sync exist. Add consented alerts/digest, request status, documents, decisions and account controls. |
+| 26 | Builder dashboard, verified organization/team, inventory/imports, media, leads, offers, analytics, billing and campaigns | Planned. Requires organization isolation, normalized records, licensed developer-supplied data and operations ownership. |
+| 27 | Agent and owner portals, verification, listings, prices, media, requests and disputes | Partial. Seller wizard submits durable listing intake. Add identity and rights verification, ownership evidence, individual portal, edit history, deduplication, messaging, analytics and subscriptions. |
+
+## Command Center
+
+| Brief | Capability | Status and acceptance work |
+| --- | --- | --- |
+| 28 | Administration shell, search, shortcuts, tables, filters, exports, bulk actions and real-time state | Partial. Responsive staff sidebar, filters, cursor navigation, safe errors and dark mode. Add search, shortcuts, configurable columns, saved filters, bulk actions and realtime when underlying modules exist. |
+| 28A | Executive dashboard | Partial. Actual listing-review counts and published-snapshot counts. Add definitions and period comparisons for active users, verified entities, units, verification, enquiries, leads, visits, transactions, revenue, retention, conversion, AI and infrastructure costs. |
+| 28B | User management | Planned. Add staff-authorized account search, access decisions, MFA, grant/revocation, suspension/restore and audit. |
+| 28C | Property and listing management | Partial. Seller intake, bounded review queue, decisions, reasons and audit persistence. Add full draft-to-publication and archive state machine, editing, moderation, duplicates and bulk actions. |
+| 28D | Project management | In progress. Add sourced corrections first. Then phases, towers, floors, units, configurations, amenities, plans, approvals, milestones, possession, media and previewed bulk import. |
+| 28E | Developer management | In progress. Add sourced corrections first. Then verified organization onboarding, project ownership, teams, subscription state, corrections and suspension history. |
+| 28F | Verification center | Planned. Document/identity/claim cases, checklists, OCR, duplicate detection, reviewer assignment/deadlines, corrections, customer notices, scoped status and professional review. |
+| 28G | Leads and CRM | Planned. Assignment, qualification, inbox/Kanban, consent, follow-ups, timelines, visits, duplicate handling, lost reasons and conversion. |
+| 28H | Financial management | Planned. Plans/pricing, billing, invoices, refunds, failures, promotions, commissions where permitted, analytics and reconciliation with provider webhook and approval tests. |
+| 28I | CMS | Planned. Govern homepage, guides, metadata, articles, FAQs, policies, navigation and templates with draft, preview, scheduling, revisions and rollback. |
+| 28J | Data intelligence | Partial. Published source metadata. Add source registry, typed imports, freshness, lineage, conflicts, retries, coordinate validation and corrections. |
+| 28K | Map management | Planned. Validate edits to boundaries, layers, POIs, positions, infrastructure, styles and versioned attribution. |
+| 28L | AI operations | Planned. Provider/config permissions, prompt versions, evaluation, tools, knowledge/retrieval, spend limits, feedback, logging redaction and rollback. |
+| 28M | Marketing and notifications | Planned. Consent, templates, campaigns, segments, email/push/WhatsApp, referral and analytics workflow. Requires approved sending providers and unsubscribe tests. |
+| 28N | Customer support | Planned. Inbox, priority, assignment, attachment controls, escalation, service targets, templates, resolution and feedback. |
+| 28O | Security and audit | Partial. Staff decisions preserve actor/action/target/time/status. Add authentication and permission events, sensitive reads/exports, alerting, abuse, session handling and retention. |
+| 28P | Feature flags and system settings | Planned. Scoped flags, regional rollout, maintenance, entitlements, branding/languages, verification rules, providers and audit/recovery controls. |
+
+## Engineering and release
+
+| Brief | Capability | Status and acceptance work |
+| --- | --- | --- |
+| 29 | Roles and permissions | Partial. Three database-backed staff roles with operation permissions and AAL2. Add remaining staff roles and owner/agent/developer/buyer/tenant personas, organization isolation, scoped grants and high-risk approvals. |
+| 30 | Database architecture | Partial. Existing customer/catalogue tables and private staff records. Normalize the planned workforce, spatial, pricing, evidence, marketplace, communications, financial, support, AI and observability domains by milestone. Benchmark PostGIS and pgvector when datasets justify them. |
+| 31 | Technical architecture | Active. Preserve Next.js, strict TypeScript, Tailwind, MapLibre, Supabase, TanStack Query, Zustand and Zod. Keep a modular monolith with adapters, then introduce workers/queues, storage, tracing, search or 3D as needed. |
+| 32 | Lawful data acquisition and reliability | Partial. Snapshot schema, validation and published-source metadata. Obtain source rights; add identifiers, field provenance, normalization/conflict review and freshness. Demo data stays distinct from real stock. |
+| 33 | Security and privacy | Partial. Auth, selected RLS, MFA staff gates, CSP, input/origin checks, request protection and basic audit. Add scoped org policies, safe uploads/scanning, signed URLs, webhook security, backup/restore, consent, retention/deletion and applicable jurisdiction review. |
+| 34 | Performance and accessibility | Partial. Local performance, map and responsive checks exist. Measure real-device p75 LCP/INP/CLS, Lighthouse and WCAG 2.2 AA across representative flows, with accessible alternatives. |
+| 35 | Search optimisation | Partial. SSR pages, metadata, canonical URLs, robots and sitemaps. Add suitable structured data, localized metadata, sharable previews and duplicate-content checks at launch. |
+| 36 | Revenue and monetization | Planned. Entitlements, plans, billing, transparent placement, reports and approved transaction/referral partners with no influence on organic trust. |
+| 37 | Testing | Partial. Unit, PGlite, API, map and local browser checks. Add repeatable staged provider flows, cross-org and role tests, webhooks, AI evals, import, accessibility/device/performance and restore drills. |
+| 38 | Deployment and infrastructure | Partial. Vercel demo, CI, health and build gates. Keep proper staging isolation, monitored releases, spend settings, backups and approved production promotion. |
+| 39 | Phased roadmap | Active. Phase 0 documented. Phase 1 in progress. Customer, operational, intelligence, marketplace and expansion phases are sequenced in the [roadmap](IMPLEMENTATION_ROADMAP.md). |
+| 40 | Definition of completion | Apply per module. Verify UI, backend, persistence and permissions, validation, responsive/loading/empty/error states, accessibility, relevant tests and monitoring. Keep missing dependencies explicit. |
+| 41 | Incremental engineering and documentation | Active. Ten baseline documents, dedicated development branch, small commits and this traceable tracker. Keep working search/map/assistant features covered. |
+
+Each production milestone needs a separate acceptance run. Current unresolved inputs include an isolated Supabase staging environment for real MFA and mail tests, approved live property data, and authorized document, transaction and infrastructure sources.
