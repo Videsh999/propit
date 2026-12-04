@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { DemoUnavailable } from "@/components/demo-unavailable";
 import { useCustomer } from "@/components/auth/auth-provider";
 import { Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { PropitMap } from "@/components/map/propit-map";
@@ -119,6 +120,8 @@ export function SellWizard({ localities }: { localities: LocalityLite[] }) {
     } catch { setSubmitError("We couldn’t reach the server. Your listing has not been confirmed; please retry."); }
     finally { setBusy(false); }
   }
+
+  if (customer.demo) return <DemoUnavailable title="Listing submissions are unavailable." description="This is a demonstration with sample homes. No contact details or property submissions are collected here." />;
 
   if (customer.configured && (customer.loading || !customer.user)) return <div className="mx-auto max-w-xl px-5 py-20"><h1 className="display text-[40px]">List your property.</h1><p className="mt-4 text-base text-muted">{customer.loading ? "Checking your account…" : "Sign in first so your listing is securely linked to your account."}</p>{!customer.loading && <Link href="/login?next=/sell" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent px-5 font-semibold text-accent-ink">Sign in to list a property</Link>}</div>;
 

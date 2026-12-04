@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Manrope } from "next/font/google";
 import { Suspense } from "react";
@@ -11,7 +12,7 @@ import { Navbar } from "@/components/nav/navbar";
 import { Footer } from "@/components/nav/footer";
 import { CommandPalette } from "@/components/search/command-palette";
 import { AssistantRail } from "@/components/ai/assistant-rail";
-import { isProductionDeployment, supabaseConfig } from "@/lib/deployment";
+import { isDemoDeployment, isProductionDeployment, supabaseConfig } from "@/lib/deployment";
 
 export const dynamic = "force-dynamic";
 
@@ -60,13 +61,14 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const demo = isDemoDeployment();
   return (
-    <html lang="en" className={`${dmSans.variable} ${display.variable}`} suppressHydrationWarning>
+    <html style={demo ? { "--nav-h": "104px" } as CSSProperties : undefined} lang="en" className={`${dmSans.variable} ${display.variable}`} suppressHydrationWarning>
       <body>
         <NuqsAdapter>
-          <Providers authConfigured={!!supabaseConfig()} production={isProductionDeployment()}>
+          <Providers authConfigured={!demo && !!supabaseConfig()} production={isProductionDeployment()} demo={demo}>
             <ScrollRestoration />
-            <Suspense fallback={<div className="h-[72px] border-b border-line" />}>
+            <Suspense fallback={<div className="h-[var(--nav-h)] border-b border-line" />}>
               <Navbar />
             </Suspense>
             {children}

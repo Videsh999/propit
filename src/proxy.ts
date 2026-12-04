@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isProductionDeployment, supabaseConfig } from "@/lib/deployment";
+import { isDemoDeployment, isProductionDeployment, supabaseConfig } from "@/lib/deployment";
 
 export async function proxy(request: NextRequest) {
   const nonce = crypto.randomUUID().replaceAll("-", "");
@@ -17,8 +17,12 @@ export async function proxy(request: NextRequest) {
   forwarded.set("x-nonce", nonce);
   forwarded.set("x-request-id", crypto.randomUUID());
   forwarded.set("Content-Security-Policy", policy);
-  let response = NextResponse.next({ request: { headers: forwarded } });
-  const config = supabaseConfig();
+  const demo = isDemoDeployment();
+  const customerRoute = /^\/(?:auth(?:\/|$)|api\/(?:account(?:\/|$)|meetings(?:\/|$)|listings(?:\/|$)))/.test(request.nextUrl.pathname);
+  let response = demo && customerRoute
+    ? NextResponse.json({ error: "Accounts and enquiries are unavailable in this demo.", code: "demo_unavailable" }, { status: 503, headers: { "Cache-Control": "private, no-store" } })
+    : NextResponse.next({ request: { headers: forwarded } });
+  const config = demo ? null : supabaseConfig();
   // Avoid an auth network trip for anonymous browsing and static assets.
   if (config && request.cookies.getAll().some(cookie => cookie.name.startsWith("sb-"))) {
     const supabase = createServerClient(config.url, config.key, {

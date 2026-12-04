@@ -10,7 +10,7 @@ import { describeSituation } from "@/lib/ai/situation";
 import { prepareStore } from "@/lib/data/store";
 import { readJson, apiError } from "@/lib/api/http";
 import { requestBudget } from "@/lib/api/rate-limit";
-import { isProductionDeployment } from "@/lib/deployment";
+import { isDemoDeployment, isProductionDeployment } from "@/lib/deployment";
 import { verifiedUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   let body: unknown;
-  let apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  let apiKey = isDemoDeployment() ? undefined : process.env.ANTHROPIC_API_KEY?.trim();
   try {
     body = await readJson(req, 65_536);
     let customerId: string | undefined;

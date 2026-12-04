@@ -169,3 +169,23 @@ additive database schema and customer records. Do not drop tables during an appl
 - [Vercel request headers](https://vercel.com/docs/headers/request-headers)
 
 Next.js conventions were checked against the installed `next/dist/docs` for version 16.4.6.
+
+## Public demonstration release — 5 December 2026
+
+The owner requested that PropIT be viewable on the public Vercel domain while the real catalogue
+and customer login services are unfinished. Set `PROPIT_MODE=demo` explicitly for that release.
+The default Vercel production mode still requires the complete customer launch checks; setting
+`preview` never downgrades a production deployment.
+
+Demo mode shows a persistent sample-data notice, uses generated inventory without publishing it
+to Supabase, prevents indexing, disables account creation/sign-in/customer API writes and paid AI,
+and retains canonical HTTPS redirects, CSP and distributed request protection on the public host.
+The local advisor, map/radius/locality filters, comparison and browser-only shortlist remain usable.
+Hosted demo builds verify the server database and request-budget RPC before building. Health reports
+`status: demo`, `demoReady: true`, `productionReady: false`; this does not claim a customer launch.
+
+Supabase was resumed on 5 December and reported Healthy after restoration completed. The restored
+schema contains the five application tables with RLS, six public policies and server access to request
+protection. No migration was rerun. The catalogue is empty; Google sign-in and custom SMTP are still
+disabled. To launch real customer services, finish the approved catalogue, provider configuration and
+owned-account acceptance tests above, then set `PROPIT_MODE=production` and redeploy.

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { indiaToday } from "@/lib/date";
+import { DemoUnavailable } from "@/components/demo-unavailable";
 import { useCustomer } from "@/components/auth/auth-provider";
 import { Check, Loader2 } from "lucide-react";
 import { Img } from "@/components/ui/img";
@@ -64,6 +65,7 @@ export function ScheduleVisit({ heroImage, propertySlug, projectSlug, hideHeadin
   const [slot, setSlot] = useState<(typeof SLOTS)[number]["value"]>("morning");
 
   const today = indiaToday();
+  if (customer.demo) return <DemoUnavailable title="Explore the possibilities." description="These are sample homes, so viewing requests and callbacks are unavailable. Browse the map, compare homes and explore project details." />;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

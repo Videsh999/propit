@@ -1,5 +1,5 @@
 .page { background: var(--paper); color: var(--ink); }
-.map { display: grid; grid-template-columns: 370px minmax(0, 1fr); position: relative; isolation: isolate; height: calc(100svh - 72px); min-height: 590px; border-bottom: 1px solid var(--line); }
+.map { display: grid; grid-template-columns: 370px minmax(0, 1fr); position: relative; isolation: isolate; height: calc(100svh - var(--nav-h)); min-height: 590px; border-bottom: 1px solid var(--line); }
 .mapViewport { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--paper-sunk); }
 .mapCanvas, .mapPlaceholder { position: absolute; inset: 0; }
 .mapPlaceholder { display: grid; place-items: center; color: var(--ink-muted); font-size: 14px; }

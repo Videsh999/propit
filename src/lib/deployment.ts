@@ -1,14 +1,20 @@
+import { deploymentMode } from "./deployment-mode.mjs";
 import { publicSupabaseEnvironment } from "./supabase/environment";
 
 export function isProductionDeployment(): boolean {
-  const mode = process.env.PROPIT_MODE?.trim();
-  if (mode && mode !== "preview" && mode !== "production") throw new Error("Invalid PROPIT_MODE.");
-  return mode === "production" || process.env.VERCEL_ENV === "production";
+  return deploymentMode() === "production";
+}
+
+export function isDemoDeployment(): boolean { return deploymentMode() === "demo"; }
+
+/** Public demos retain canonical redirects and shared request protection. */
+export function requiresHostedProtection(): boolean {
+  return isProductionDeployment() || process.env.VERCEL_ENV === "production";
 }
 
 /** Next's local server may normalise 127.0.0.1 to localhost internally. Keep local cookies on the browser's actual host. */
 export function requestOrigin(request: Request): string | null {
-  if (isProductionDeployment()) return configuredOrigin();
+  if (requiresHostedProtection()) return configuredOrigin();
   const url = new URL(request.url);
   const host = request.headers.get("host");
   if (host) {
@@ -43,7 +49,7 @@ export function configuredOrigin(): string | null {
   try {
     const url = new URL(raw);
     if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
-    if (isProductionDeployment() && (url.protocol !== "https:" || ["localhost", "127.0.0.1"].includes(url.hostname))) return null;
+    if (requiresHostedProtection() && (url.protocol !== "https:" || ["localhost", "127.0.0.1"].includes(url.hostname))) return null;
     if (!["http:", "https:"].includes(url.protocol)) return null;
     return url.origin;
   } catch { return null; }

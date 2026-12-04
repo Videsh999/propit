@@ -218,7 +218,7 @@ export function DiscoveryView({
   // ---- Mobile: the map owns the screen, results live in a sheet ----
   if (isMobile) {
     return (
-      <div className="relative h-[calc(100svh-72px)] overflow-hidden">
+      <div className="relative h-[calc(100svh-var(--nav-h))] overflow-hidden">
         {mapPane}
 
         <AnimatePresence>
@@ -250,7 +250,7 @@ export function DiscoveryView({
 
   // ---- Desktop: map and results side by side ----
   return (
-    <div className="flex h-[calc(100svh-72px)]">
+    <div className="flex h-[calc(100svh-var(--nav-h))]">
       {showMap && (
         <div className={cn("relative min-h-0 flex-1", showList && "border-r border-line")}>
           {mapPane}

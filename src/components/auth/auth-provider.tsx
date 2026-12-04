@@ -6,17 +6,17 @@ import type { AuthChangeEvent } from "@supabase/supabase-js";
 import { setDiscoveryOwner } from "@/store/discovery";
 
 type Customer = { id: string; email: string | null };
-interface AuthState { user: Customer | null; loading: boolean; configured: boolean; production: boolean; syncError: string | null }
-const AuthContext = createContext<AuthState>({ user: null, loading: false, configured: false, production: false, syncError: null });
+interface AuthState { user: Customer | null; loading: boolean; configured: boolean; production: boolean; demo: boolean; syncError: string | null }
+const AuthContext = createContext<AuthState>({ user: null, loading: false, configured: false, production: false, demo: false, syncError: null });
 export const useCustomer = () => useContext(AuthContext);
 
-export function AuthProvider({ children, configured, production }: { children: React.ReactNode; configured: boolean; production: boolean }) {
+export function AuthProvider({ children, configured, production, demo }: { children: React.ReactNode; configured: boolean; production: boolean; demo: boolean }) {
   const [user, setUser] = useState<Customer | null>(null);
   const [loading, setLoading] = useState(configured);
   const [syncError, setSyncError] = useState<string | null>(null);
   const verifiedId = useRef<string | null>(null);
   useEffect(() => {
-    if (!configured) return;
+    if (!configured) { if (demo) void setDiscoveryOwner(null); return; }
     const database = browserDatabase();
     if (!database) { queueMicrotask(() => setLoading(false)); return; }
     let cancelled = false;
@@ -39,8 +39,8 @@ export function AuthProvider({ children, configured, production }: { children: R
       else if (event !== "INITIAL_SESSION") { if (session?.user.id !== verifiedId.current) setLoading(true); queueMicrotask(() => { if (!cancelled) void refresh(); }); }
     });
     return () => { cancelled = true; data.subscription.unsubscribe(); };
-  }, [configured]);
-  return <AuthContext.Provider value={{ user, loading, configured, production, syncError }}>
+  }, [configured, demo]);
+  return <AuthContext.Provider value={{ user, loading, configured, production, demo, syncError }}>
     <AccountSync userId={user?.id ?? null} loading={loading} configured={configured} onError={setSyncError} />
     <Fragment key={user?.id ?? "guest"}>{children}</Fragment>
   </AuthContext.Provider>;

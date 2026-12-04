@@ -1,9 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import { supabaseConfig } from "@/lib/deployment";
+import { isDemoDeployment, supabaseConfig } from "@/lib/deployment";
 
 export async function serverDatabase() {
+  if (isDemoDeployment()) return null;
   const config = supabaseConfig();
   if (!config) return null;
   const jar = await cookies();

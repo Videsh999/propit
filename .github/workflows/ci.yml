@@ -39,3 +39,28 @@ jobs:
           done
           SMOKE_BASE=http://127.0.0.1:3004 npm run smoke
           SMOKE_BASE=http://127.0.0.1:3004 npm run test:http
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROPIT_MODE: demo
+      GEOCODING_PROVIDER: local
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify the public demonstration boundaries
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3005 > /tmp/propit-demo.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"; cat /tmp/propit-demo.log' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3005/api/health; then break; fi
+            sleep 1
+          done
+          SMOKE_BASE=http://127.0.0.1:3005 node scripts/demo-http.mjs

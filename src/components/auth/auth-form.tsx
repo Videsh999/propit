@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Bookmark, Check, CheckCircle2, Loader2, Mail, MapPin, ShieldCheck } from "lucide-react";
+import { useCustomer } from "@/components/auth/auth-provider";
+import { DemoUnavailable } from "@/components/demo-unavailable";
 import { browserDatabase } from "@/lib/supabase/browser";
 import { authCallbackUrl, authPageHref, emailLinkRequest, type AuthMode } from "@/lib/auth/email-link";
 
@@ -10,6 +12,7 @@ const inputClass = "mt-2 h-12 w-full rounded-xl border border-line bg-paper px-4
 const buttonClass = "flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50";
 
 export function AuthForm({ mode, next, expired = false }: { mode: AuthMode; next: string; expired?: boolean }) {
+  const { demo } = useCustomer();
   const signup = mode === "signup";
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -52,6 +55,8 @@ export function AuthForm({ mode, next, expired = false }: { mode: AuthMode; next
       window.location.assign(data.url);
     } catch { submitting.current = false; setBusy(null); setError("Google sign-in is temporarily unavailable. Please try an email link."); }
   }
+
+  if (demo) return <DemoUnavailable title="Explore without an account." description="This demo uses sample homes. Login and account creation are unavailable. You can compare homes and keep a shortlist in this browser." />;
 
   return <div className="mx-auto grid w-full max-w-[1080px] items-center gap-12 px-5 py-8 sm:py-12 lg:grid-cols-[1fr_440px] lg:gap-20 lg:py-16">
     <aside className="hidden max-w-[460px] lg:block" aria-label="Your PropIT account benefits">

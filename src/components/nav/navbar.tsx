@@ -33,10 +33,11 @@ export function Navbar() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 h-[72px] w-full border-b border-line bg-raised text-ink",
+        "sticky top-0 z-50 h-[var(--nav-h)] w-full border-b border-line bg-raised text-ink",
       )}
     >
-      <nav className="mx-auto flex h-full max-w-[1440px] items-center gap-3 px-4 sm:px-5 lg:gap-7 lg:px-8">
+      {customer.demo && <aside aria-label="Demo notice" className="flex h-8 items-center justify-center bg-ink px-3 text-center text-[11px] font-medium text-paper sm:text-xs">Demo · Sample homes &amp; prices. No bookings.</aside>}
+      <nav className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-3 px-4 sm:px-5 lg:gap-7 lg:px-8">
         <Logo size="md" />
 
         <ul className="hidden flex-1 items-center gap-1 lg:flex">
@@ -84,7 +85,7 @@ export function Navbar() {
             {compareCount > 0 && <span>{compareCount}</span>}
           </Link>
 
-          {!customer.loading && !customer.user && <Link href={authPageHref("login", accountNext)} className="hidden h-9 items-center rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-colors hover:bg-accent-hover xl:inline-flex">Log in</Link>}
+          {!customer.demo && !customer.loading && !customer.user && <Link href={authPageHref("login", accountNext)} className="hidden h-9 items-center rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-colors hover:bg-accent-hover xl:inline-flex">Log in</Link>}
 
           <Link
             href="/profile"
@@ -120,7 +121,7 @@ export function Navbar() {
               </li>
             ))}
           </ul>
-          {!customer.loading && !customer.user && <div className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
+          {!customer.demo && !customer.loading && !customer.user && <div className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
             <Link href={authPageHref("login", accountNext)} onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center justify-center rounded-xl border border-line text-sm font-semibold text-ink">Log in</Link>
             <Link href={authPageHref("signup", accountNext)} onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-accent-ink">Create account</Link>
           </div>}

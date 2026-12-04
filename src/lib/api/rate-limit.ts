@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { isProductionDeployment, supabaseConfig, supabaseServerKey } from "@/lib/deployment";
+import { requiresHostedProtection, supabaseConfig, supabaseServerKey } from "@/lib/deployment";
 import { HttpError } from "./http";
 
 const local = new Map<string, { count: number; until: number }>();
@@ -11,7 +11,7 @@ const policies = { read: 240, search: 120, ai: 15, write: 10, account: 60 } as c
 export async function requestBudget(request: Request, scope: keyof typeof policies, userId?: string): Promise<void> {
   const ip = process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() : null;
   const identity = userId ?? ip ?? "anonymous";
-  const production = isProductionDeployment();
+  const production = requiresHostedProtection();
   const secret = process.env.RATE_LIMIT_SECRET?.trim();
   const config = supabaseConfig();
   const serviceKey = supabaseServerKey();
