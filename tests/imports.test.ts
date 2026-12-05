@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeCsv, parseCsv, CsvParseError } from "../src/lib/imports/csv";
-import { mappingIssues, normalizeArea, normalizeConfiguration, normalizeDate, normalizeMoney, suggestMappings, transformRows } from "../src/lib/imports/engine";
+import { importFields, mappingIssues, normalizeArea, normalizeConfiguration, normalizeDate, normalizeMoney, suggestMappings, transformRows } from "../src/lib/imports/engine";
 
 test("CSV parser handles BOMs, quoted commas, doubled quotes, multiline cells and empty rows", () => {
   const result = parseCsv('\uFEFFFlat Number,Description,Notes\r\nA-1,"Garden, east","said ""ready""\nand signed"\r\n,,\r\n');
@@ -48,4 +48,32 @@ test("row validation reports ambiguous money, bad relationships and unknown avai
   assert.ok(rows[0].issues.some(issue => issue.field === "project_id"));
   assert.ok(rows[0].issues.some(issue => issue.field === "availability_status"));
   assert.equal(rows[0].values.configuration, "3 BHK");
+});
+
+test("advanced import templates normalize inventory, property, observation, amenity and locality records", () => {
+  const uuid = "20000000-0000-4000-8000-000000000001";
+  const samples: Array<["phases"|"towers"|"floors"|"amenities", Record<string,string>, Record<string,string>]> = [
+    ["phases", { project: uuid, phase: "North" , source: "Builder register" }, { project_id: "project", phase_name: "phase", source_reference: "source" }],
+    ["towers", { project: uuid, tower: "Tower A", source: "Builder register" }, { project_id: "project", tower_identifier: "tower", source_reference: "source" }],
+    ["floors", { project: uuid, tower: "Tower A", floor: "7", source: "Builder register" }, { project_id: "project", tower_identifier: "tower", floor_identifier: "floor", source_reference: "source" }],
+    ["amenities", { project: uuid, amenity: "Pool", category: "Recreation", source: "Builder register" }, { project_id: "project", amenity_name: "amenity", category: "category", source_reference: "source" }],
+  ];
+  for (const [type, row, mapping] of samples) {
+    assert.equal(importFields[type].length > 0, true);
+    assert.equal(transformRows(type, [row], mapping)[0].issues.length, 0, `${type} should normalize without errors`);
+  }
+
+  const price = transformRows("price_observations", [{ unit: uuid, date: "2026-12-01", price: "9500", basis: "per sq ft", area: "carpet", currency: "INR", source: "Builder sheet" }], {
+    unit_id: "unit", observation_date: "date", asking_price: "price", price_basis: "basis", area_basis: "area", currency: "currency", source_reference: "source",
+  })[0];
+  assert.equal(price.values.priceBasis, "per_sqft");
+  assert.equal(price.values.askingPrice, 9500);
+  assert.equal(price.issues.length, 0);
+
+  const availability = transformRows("availability_observations", [{ unit: uuid, date: "2026-12-01", status: "Rented", source: "Builder sheet" }], {
+    unit_id: "unit", observation_date: "date", availability_status: "status", source_reference: "source",
+  })[0];
+  assert.equal(availability.values.availability, "rented");
+  assert.equal(availability.issues.length, 0);
+  assert.equal(importFields.properties.some(field => field.key === "project_id" && field.required), true);
 });

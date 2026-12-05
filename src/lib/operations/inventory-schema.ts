@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const inventoryOperations = ["tower", "floor", "unit", "observation"] as const;
 export type InventoryOperation = typeof inventoryOperations[number];
-export const availabilityOptions = ["available", "reserved", "sold", "blocked", "under_negotiation", "unconfirmed"] as const;
+export const availabilityOptions = ["available", "reserved", "sold", "rented", "blocked", "under_negotiation", "unconfirmed"] as const;
 const label = z.string().trim().min(1).max(100);
 const amount = (max: number) => z.coerce.number().min(0.01).max(max);
 const details = {

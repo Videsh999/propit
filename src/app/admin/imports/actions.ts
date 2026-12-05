@@ -82,6 +82,24 @@ export async function processImportBatch(jobId: string, revision: number): Promi
   return { ok: true, ...(data as Record<string, unknown>) };
 }
 
+export async function cancelImport(jobId: string, revision: number): Promise<ActionResult> {
+  const session = await staffSession();
+  if (session.state !== "staff" || !can(session, "imports.write")) return { ok: false, message: "Import cancellation permission and MFA are required." };
+  const { data, error } = await session.database.rpc("admin_import_cancel", { job_key: jobId, expected_revision: revision });
+  if (error || typeof data !== "string") return { ok: false, message: error?.code === "P0004" ? "This import changed or can no longer be cancelled. Reload its current status." : "The import could not be cancelled." };
+  revalidatePath("/admin/imports");
+  return { ok: true, status: data };
+}
+
+export async function retryFailedImportRows(jobId: string, revision: number): Promise<ActionResult> {
+  const session = await staffSession();
+  if (session.state !== "staff" || !can(session, "imports.process") || !can(session, "catalog.write")) return { ok: false, message: "Import processing permission and MFA are required." };
+  const { data, error } = await session.database.rpc("admin_import_retry_failed", { job_key: jobId, expected_revision: revision });
+  if (error || typeof data !== "number") return { ok: false, message: "No eligible failed rows could be queued. Reload the job and review its errors." };
+  revalidatePath("/admin/imports");
+  return { ok: true, revision: data };
+}
+
 export async function createDataSource(form: FormData): Promise<ActionResult> {
   const session = await staffSession();
   if (session.state !== "staff" || !can(session, "sources.write")) return { ok: false, message: "Data source management permission and MFA are required." };
