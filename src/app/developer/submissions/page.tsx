@@ -4,9 +4,10 @@ import { isDemoDeployment } from "@/lib/deployment";
 import { loadDeveloperPortal } from "@/lib/operations/developer-portal";
 import { serverDatabase } from "@/lib/supabase/server";
 import { submitDeveloperChange } from "../actions";
+import { ProjectProposal } from "../projects/project-proposal";
 
 export const dynamic="force-dynamic";
-type Submission={id:string;type:string;status:string;revision:number;submittedBy:string;feedback:string;updatedAt:string;payload:Record<string,unknown>;events:Array<{action:string;revision:number;createdAt:string}>};
+type Submission={projectId:string|null;id:string;type:string;status:string;revision:number;submittedBy:string;feedback:string;updatedAt:string;payload:Record<string,unknown>|null;events:Array<{action:string;revision:number;createdAt:string}>};
 const example={
   project:{name:"Example residential project",locality:"Kokapet",description:"Project description",regulatoryReference:"",propertyType:"apartment",coordinates:{latitude:17.4,longitude:78.3}},
   project_revision:{name:"Example residential project",locality:"Kokapet",description:"Proposed description",regulatoryReference:""},
@@ -33,12 +34,19 @@ export default async function DeveloperSubmissionsPage({searchParams}:{searchPar
   if(!requested)return <main className="mx-auto max-w-5xl px-5 py-10"><h1 className="text-3xl font-semibold">Choose an organization</h1><ul className="mt-5 divide-y divide-line rounded-2xl border border-line bg-paper-raised">{access.organizations.map(org=><li className="p-4" key={org.id}><Link className="font-semibold text-accent underline" href={`/developer/submissions?organization=${org.id}`}>{org.name}</Link><p className="text-sm text-muted">{org.role.replaceAll("_"," ")}</p></li>)}</ul></main>;
   const current=access.organizations.find(item=>item.id===requested);if(!current)notFound();
   const database=await serverDatabase();let submissions:Submission[]=[];
+  const currentUser = (await database?.auth.getUser())?.data.user?.id;
   if(database){const response=await database.rpc("developer_submission_read",{org_id:requested,page_offset:0});if(!response.error&&response.data&&typeof response.data==="object"){const data=response.data as {submissions?:Submission[]};submissions=data.submissions??[];}}
   return <main className="mx-auto max-w-5xl space-y-6 px-5 py-10 sm:px-8">
     <Link href={`/developer?organization=${requested}`} className="min-h-11 content-center text-sm font-medium text-accent">← {current.name} workspace</Link>
     <header><p className="text-xs font-semibold uppercase tracking-wider text-accent">Developer OS / {current.name}</p><h1 className="mt-2 text-3xl font-semibold">Submissions</h1><p className="mt-2 text-sm text-muted">Proposed changes stay private while under review. Staff acceptance records review status; public catalogue changes still use the existing staff publication workflow.</p></header>
-    {params.status==="submitted"&&<p role="status" className="rounded-xl border border-line bg-paper-raised p-4">Submission sent for staff review.</p>}
+    {["submitted","saved","cancelled"].includes(String(params.status)) && <p role="status" className="rounded-xl border border-line bg-paper-raised p-4">
+      {params.status==="saved" ? "Proposal draft saved." : params.status==="cancelled" ? "Proposal cancelled." : "Submission sent for staff review."}
+    </p>}
     {params.error&&<p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">{params.error==="forbidden"?"Your organization role cannot create this submission.":"The submission could not be saved. Check the payload fields and try again."}</p>}
+    {access.canCreateProject && <section className="space-y-4 rounded-2xl border border-line bg-paper-raised p-5">
+      <h2 className="text-xl font-semibold">New project proposal</h2>
+      <ProjectProposal organization={requested} />
+    </section>}
     <section className="rounded-2xl border border-line bg-paper-raised p-5"><h2 className="text-xl font-semibold">Create a proposed change</h2><p className="mt-2 text-sm text-muted">Submit structured information for staff review. Actual media and document uploads use the separate authorized document and media workflows.</p>
       <form action={submitDeveloperChange} className="mt-5 grid gap-4"><input type="hidden" name="organization" value={requested}/>
         <label className="grid gap-2 text-sm font-medium">Submission type<select name="kind" className="min-h-11 rounded-xl border border-line bg-paper px-3">{types.map(type=><option key={type} value={type}>{type.replaceAll("_"," ")}</option>)}</select></label>
@@ -47,7 +55,13 @@ export default async function DeveloperSubmissionsPage({searchParams}:{searchPar
       </form>
     </section>
     <section className="overflow-hidden rounded-2xl border border-line bg-paper-raised"><header className="border-b border-line p-5"><h2 className="text-xl font-semibold">Submission history</h2></header>
-      {submissions.length?<ul className="divide-y divide-line">{submissions.map(item=><li key={item.id} className="space-y-2 p-5"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{item.type.replaceAll("_"," ")}</h3><span className="rounded-full bg-paper px-3 py-1 text-sm">{item.status.replaceAll("_"," ")}</span></div><p className="text-xs text-muted">Revision {item.revision} · Updated {dateFormat.format(new Date(item.updatedAt))} · {item.id}</p>{item.feedback&&<p className="rounded-lg bg-paper p-3 text-sm">Staff feedback: {item.feedback}</p>}<details><summary className="min-h-10 cursor-pointer content-center text-sm underline">Proposed data and history</summary><pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{pretty(item.payload)}</pre><ol className="mt-3 space-y-1 text-xs text-muted">{item.events.map((event,index)=><li key={`${event.revision}-${index}`}>{event.action.replaceAll("_"," ")} · revision {event.revision} · {dateFormat.format(new Date(event.createdAt))}</li>)}</ol></details></li>)}</ul>:<p className="p-6 text-sm text-muted">No proposed changes yet.</p>}
+      {submissions.length?<ul className="divide-y divide-line">{submissions.map(item=><li key={item.id} className="space-y-2 p-5"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{item.type.replaceAll("_"," ")}</h3><span className="rounded-full bg-paper px-3 py-1 text-sm">{item.status.replaceAll("_"," ")}</span></div><p className="text-xs text-muted">Revision {item.revision} · Updated {dateFormat.format(new Date(item.updatedAt))} · {item.id}</p>{item.feedback&&<p className="rounded-lg bg-paper p-3 text-sm">Staff feedback: {item.feedback}</p>}{item.submittedBy === currentUser && ["project","project_revision"].includes(item.type) && ["draft","changes_requested"].includes(item.status) && item.payload && <details className="py-2">
+      <summary className="cursor-pointer underline">Edit this proposal</summary>
+      <ProjectProposal organization={requested} projectId={item.projectId ?? undefined}
+        draft={{id:item.id,revision:item.revision,kind:item.type}}
+        values={{name:String(item.payload.name ?? ""),locality:String(item.payload.locality ?? ""),
+          description:String(item.payload.description ?? ""),regulatoryReference:String(item.payload.regulatoryReference ?? "")}} />
+    </details>}<details><summary className="min-h-10 cursor-pointer content-center text-sm underline">Proposed data and history</summary><pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{pretty(item.payload)}</pre><ol className="mt-3 space-y-1 text-xs text-muted">{item.events.map((event,index)=><li key={`${event.revision}-${index}`}>{event.action.replaceAll("_"," ")} · revision {event.revision} · {dateFormat.format(new Date(event.createdAt))}</li>)}</ol></details></li>)}</ul>:<p className="p-6 text-sm text-muted">No proposed changes yet.</p>}
     </section>
   </main>;
 }

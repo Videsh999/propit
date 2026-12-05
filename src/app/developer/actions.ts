@@ -52,19 +52,54 @@ export async function submitDeveloperChange(form: FormData) {
   const organization=String(form.get("organization")??"");
   const kind=String(form.get("kind")??"");
   const raw=String(form.get("payload")??"");
-  if(raw.length>20000||!submissionKinds.includes(kind as typeof submissionKinds[number])) redirect("/developer/submissions?error=invalid");
+  const id=z.uuid().safeParse(form.get("submissionId")).data ?? null;
+  const revision=id ? z.coerce.number().int().positive().safeParse(form.get("revision")).data : 0;
+  const operation=z.enum(["save","submit","cancel"]).safeParse(form.get("operation") ?? "submit").data;
+  const returnPath=`/developer/submissions?organization=${encodeURIComponent(organization)}`;
+  if(raw.length>20000 || revision===undefined || !operation ||
+    !submissionKinds.includes(kind as typeof submissionKinds[number])) redirect(returnPath+"&error=invalid");
   let payload:unknown;
-  try { payload=JSON.parse(raw); } catch { redirect("/developer/submissions?error=invalid"); }
+  if(operation==="cancel") {
+    payload={};
+  } else if(form.get("structured")==="project" && (kind==="project" || kind==="project_revision")) {
+    const projectId=z.uuid().safeParse(form.get("projectId")).data;
+    const project=z.object({
+      name:z.string().trim().min(2).max(160),locality:z.string().trim().min(2).max(160),
+      description:z.string().trim().max(2000),regulatoryReference:z.string().trim().max(120),
+    }).safeParse(Object.fromEntries(form));
+    if(!project.success || (kind==="project_revision" && !projectId)) redirect(returnPath+"&error=fields");
+    payload={...project.data,...(projectId ? {projectId} : {})};
+  } else if(form.get("structured")==="observation" && (kind==="price_observation" || kind==="availability_observation")) {
+    const observation=z.object({
+      projectId:z.uuid(),unitId:z.uuid(),observedOn:z.iso.date(),source:z.string().trim().min(2).max(240),
+    }).safeParse(Object.fromEntries(form));
+    if(!observation.success) redirect(returnPath+"&error=fields");
+    if(kind==="price_observation") {
+      const pricing=z.object({
+        price:z.coerce.number().min(0.01).max(100000000000),
+        priceBasis:z.enum(["total","per_sqft"]),
+        measurementBasis:z.enum(["carpet","built_up","super_built_up","saleable","plot",""]),
+      }).safeParse(Object.fromEntries(form));
+      if(!pricing.success || (pricing.data.priceBasis==="per_sqft" && !pricing.data.measurementBasis))
+        redirect(returnPath+"&error=fields");
+      payload={...observation.data,...pricing.data,currency:"INR",
+        measurementBasis:pricing.data.priceBasis==="total" ? null : pricing.data.measurementBasis};
+    } else {
+      payload={...observation.data,availability:form.get("availability")};
+    }
+  } else {
+    try { payload=JSON.parse(raw); } catch { redirect(returnPath+"&error=invalid"); }
+  }
   const parsed=payloadSchema.safeParse(payload);
   if(!parsed.success) redirect("/developer/submissions?error=invalid");
-  if(kind==="project"||kind==="project_revision") {
+  if(operation!=="cancel" && (kind==="project"||kind==="project_revision")) {
     const required=z.object({name:z.string().trim().min(2).max(160),locality:z.string().trim().min(2).max(160)}).safeParse(parsed.data);
     if(!required.success) redirect("/developer/submissions?error=fields");
   }
   const {error}=await database.rpc("developer_submission_write",{
-    org_id:organization,submission_id:null,expected_revision:0,kind,payload:parsed.data,operation:"submit",
+    org_id:organization,submission_id:id,expected_revision:revision,kind,payload:parsed.data,operation,
   });
   if(error) redirect(`/developer/submissions?organization=${encodeURIComponent(organization)}&error=${error.code==="42501"?"forbidden":"save"}`);
   revalidatePath("/developer");revalidatePath("/developer/submissions");
-  redirect(`/developer/submissions?organization=${encodeURIComponent(organization)}&status=submitted`);
+  redirect(`/developer/submissions?organization=${encodeURIComponent(organization)}&status=${operation==="submit"?"submitted":operation==="save"?"saved":"cancelled"}`);
 }

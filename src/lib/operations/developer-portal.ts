@@ -7,7 +7,12 @@ const portalSchema = z.object({
   organizations: z.array(z.object({
     id: z.uuid(), name: z.string(), legal_name: z.string(), role: z.enum(["organization_owner","organization_administrator","project_manager","inventory_manager","sales_manager","sales_representative","document_manager","marketing_manager","read_only_analyst","representative"]),
   })),
-  projects: z.array(z.object({ id: z.uuid(), name: z.string(), locality: z.string(), status: z.literal("approved") })).max(26),
+  canCreateProject: z.boolean().optional(),
+  projects: z.array(z.object({
+    id: z.uuid(), name: z.string(), locality: z.string(), status: z.literal("approved"),
+    units: z.number().nullish(), available: z.number().nullish(), stale: z.number().nullish(),
+    pending_proposals: z.number().optional(), quality_issues: z.number().optional(),
+  })).max(26),
   dashboard: z.object({
     developerName:z.string(), projects:z.object({total:z.number(),approved:z.number(),draft:z.number(),underReview:z.number()}),
     units:z.object({total:z.number(),available:z.number(),reserved:z.number(),sold:z.number(),unconfirmed:z.number(),stale:z.number()}),
