@@ -416,6 +416,7 @@ function EmiBlock({ price }: { price: number }) {
           />
         </label>
       </div>
+      <Link href={`/tools/emi?price=${Math.round(price)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">See full EMI schedule</Link>
       <p className="mt-2.5 text-[10px] leading-relaxed text-faint">
         Illustrative only, at an assumed {rate}% rate. Not an offer of credit and not financial
         advice — your actual rate and eligibility depend on your lender.

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { allLocalities, allProjects, getLocality } from "@/lib/data/repository";
 import { getStore, prepareStore } from "@/lib/data/store";
 import { FeaturedProperties, Movers, Developers } from "@/components/insights/sections";
@@ -39,6 +40,7 @@ export default async function InsightsPage() {
         </div>
       </section>
 
+      <div className="mx-auto max-w-[var(--layout-max)] px-[var(--layout-gutter)] py-5"><Link href="/tools" className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">Property financial tools</Link></div>
       <Movers localities={[...localities].sort((a, b) => b.momentumPct - a.momentumPct).slice(0, 6)} />
       <Lifestyles />
       <LocalityDiscovery

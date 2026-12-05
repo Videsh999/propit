@@ -113,6 +113,7 @@ export function CompareView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/tools/emi" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-accent hover:underline">Estimate EMI</Link>
             {items.length >= 2 && (
               <Button variant="secondary"
                 onClick={() => { setAssistantDraft("Compare my selected properties"); setAssistantOpen(true); }}>
