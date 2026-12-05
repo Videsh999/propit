@@ -61,6 +61,8 @@ html {
   text-rendering: optimizeLegibility;
 }
 
+html:has([data-catalog-notice]) { --nav-h: 104px; }
+
 body {
   /* Keep the document viewport fixed while long pages scroll in the browser panel. */
   height: 100dvh;
@@ -119,13 +121,11 @@ body:has(dialog[open]) { overflow-y: hidden; }
 
 .luxury-surface {
   background-color: var(--paper-raised);
-  background-image: radial-gradient(ellipse at 0% 0%, var(--champagne-wash), transparent 65%),
-    radial-gradient(ellipse at 100% 100%, var(--accent-wash), transparent 60%);
 }
 
 .atlas-banner {
   color: var(--ink);
-  background: linear-gradient(115deg, var(--paper-raised), var(--accent-wash));
+  background: var(--paper-raised);
 }
 
 button:not(:disabled), select, summary { cursor: pointer; }

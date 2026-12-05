@@ -27,7 +27,6 @@ import { boundsFromPoints } from "@/lib/geo/spatial";
 import type { Bounds, LatLng, Locality, Poi } from "@/types";
 import { HYDERABAD_MAX_BOUNDS, INITIAL_FIT, MAX_ZOOM, MIN_ZOOM } from "@/lib/map/viewport";
 import { useOrr } from "@/lib/hooks/use-orr";
-import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { CLUSTER_MAX_ZOOM } from "@/lib/map/constants";
 import { AnchorPin } from "./anchor-pin";
 import { LocalityMarker } from "./locality-marker";
@@ -199,7 +198,7 @@ export function PropitMap({
   })));
 
   // ---- basemap -----------------------------------------------------------
-  const theme = useMediaQuery("(prefers-color-scheme: dark)") ? "dark" : "light";
+  const theme = "light";
   const sources = useMemo(() => basemapSources(), []);
   const [sourceIndex, setSourceIndex] = useState(0);
   const source: BasemapSource | undefined = sources[sourceIndex];

@@ -1,4 +1,4 @@
-import { prepareStore } from "@/lib/data/store";
+import { getStore, prepareStore } from "@/lib/data/store";
 import type { Metadata } from "next";
 import { allLocalities } from "@/lib/data/repository";
 import { LocalityIndex } from "@/components/locality/locality-index";
@@ -25,7 +25,7 @@ export default async function LocalitiesPage() {
         </p>
       </header>
 
-      <LocalityIndex localities={localities} />
+      <LocalityIndex localities={localities} sample={getStore().source === "sample"} />
     </main>
   );
 }

@@ -26,6 +26,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    ...(getStore().source === "sample" ? { robots: { index: false, follow: true } } : {}),
     openGraph: { title, description, images: property.images[0]?.url ? [property.images[0].url] : [] },
     alternates: { canonical: `/property/${property.slug}` },
   };
@@ -56,6 +57,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
         developer={developer}
         similar={similar}
         nearby={nearbyPlaces(property.location, null, 7, 3)}
+        sample={store.source === "sample"}
       />
     </main>
   );

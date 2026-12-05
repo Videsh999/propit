@@ -46,7 +46,7 @@ export function MapCommandBar({
     drawMode, setDrawMode, polygon, setPolygon, viewMode, setViewMode,
     anchorsOpen, setAnchorsOpen,
   } = useDiscovery();
-  const [open, setOpen] = useState<"layers" | "radius" | "nearby" | null>(null);
+  const [open, setOpen] = useState<"tools" | "layers" | "radius" | "nearby" | null>(null);
 
   const activeNearby = Object.entries(layers).filter(
     ([k, v]) => v && !["localities", "projects", "priceHeat"].includes(k),
@@ -72,37 +72,10 @@ export function MapCommandBar({
         </AnimatePresence>
 
         <Tool
-          active={anchorsOpen}
-          onClick={() => setAnchorsOpen(!anchorsOpen)}
-          icon={MapPin}
-          label="Anchors"
-          badge={anchors.length || undefined}
-        />
-        <Tool
-          active={!!radius || open === "radius"}
-          onClick={() => setOpen(open === "radius" ? null : "radius")}
-          icon={Target}
-          label="Radius"
-        />
-        <Tool
-          active={drawMode !== "none" || !!polygon}
-          onClick={() => {
-            if (polygon) {
-              setPolygon(null);
-              setDrawMode("none");
-            } else {
-              setDrawMode(drawMode === "polygon" ? "none" : "polygon");
-            }
-          }}
-          icon={polygon ? X : Pentagon}
-          label={polygon ? "Clear area" : "Draw"}
-        />
-        <Tool
-          active={open === "nearby" || activeNearby > 0}
-          onClick={() => setOpen(open === "nearby" ? null : "nearby")}
+          active={open === "tools" || open === "radius" || open === "nearby"}
+          onClick={() => setOpen(open === "tools" ? null : "tools")}
           icon={Layers}
-          label="Nearby"
-          badge={activeNearby || undefined}
+          label="Map tools"
         />
         <Tool
           active={open === "layers"}
@@ -136,6 +109,22 @@ export function MapCommandBar({
       </div>
 
       <AnimatePresence>
+        {open === "tools" && (
+          <Popover key="tools" onClose={() => setOpen(null)}>
+            <div className="flex flex-wrap gap-1">
+              <Tool icon={MapPin} label="Anchors" active={anchorsOpen} badge={anchors.length}
+                onClick={() => { setAnchorsOpen(!anchorsOpen); setOpen(null); }} />
+              <Tool icon={Target} label="Radius" active={!!radius} onClick={() => setOpen("radius")} />
+              <Tool icon={polygon ? X : Pentagon} label={polygon ? "Clear area" : "Draw area"} active={drawMode !== "none" || !!polygon}
+                onClick={() => {
+                  if (polygon) setPolygon(null);
+                  setDrawMode(polygon || drawMode === "polygon" ? "none" : "polygon");
+                  setOpen(null);
+                }} />
+              <Tool icon={Layers} label="Nearby" active={activeNearby > 0} badge={activeNearby} onClick={() => setOpen("nearby")} />
+            </div>
+          </Popover>
+        )}
         {open === "radius" && (
           <Popover key="radius" onClose={() => setOpen(null)}>
             <RadiusPanel localities={localities} />
@@ -192,7 +181,7 @@ function Tool({
       )}
     >
       <Icon size={13} strokeWidth={1.75} />
-      <span className="hidden sm:inline">{label}</span>
+      <span>{label}</span>
       {badge ? <span className="tnum text-[11px] opacity-75">{badge}</span> : null}
     </button>
   );

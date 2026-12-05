@@ -1,5 +1,4 @@
 "use client";
-import { useCustomer } from "@/components/auth/auth-provider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -27,7 +26,6 @@ const STARTERS = [
 ];
 
 export function AssistantRail() {
-  const { production } = useCustomer();
   const {
     assistantOpen, setAssistantOpen, assistantDraft, setAssistantDraft, filters, anchors,
     selectedLocalitySlug, selectedPropertyId, viewedProperty, previewProperty, compareIds,
@@ -383,7 +381,7 @@ export function AssistantRail() {
               </button>
             </div>
             <p className="mt-2 px-1 text-[11px] leading-relaxed text-faint">
-              {production ? "Answers use the published catalog. Confirm prices and availability with the seller. Official checks are linked when available." : "PropIT showcase prices and availability are illustrative. Official checks are linked when available."}
+              Demo prices and availability are illustrative. Official checks are linked when available.
             </p>
           </form>
         </motion.aside>

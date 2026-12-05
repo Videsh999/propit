@@ -1,4 +1,4 @@
-import { isProductionDeployment } from "@/lib/deployment";
+import { getStore } from "@/lib/data/store";
 
 export type AssistantSource = {
   label: string;
@@ -6,7 +6,11 @@ export type AssistantSource = {
   kind: "showcase" | "catalog" | "official";
 };
 
-export const SHOWCASE_NOTE = isProductionDeployment() ? "Source: PropIT’s published property catalog. Asking prices and availability can change; confirm with the seller. Market indicators and travel times are estimates unless stated otherwise." : "PropIT showcase data. Prices, availability and market trends are illustrative.";
+export function catalogNote(): string {
+  return getStore().source === "sample"
+    ? "PropIT demo properties. Prices, availability and market trends are illustrative."
+    : "Source: PropIT’s published property catalog. Asking prices and availability can change; confirm with the seller. Market indicators and travel times are estimates unless stated otherwise.";
+}
 
 export const OFFICIAL_SOURCES = {
   rera: { label: "TG RERA project search", href: "https://rerait.telangana.gov.in/SearchList/Search", kind: "official" },

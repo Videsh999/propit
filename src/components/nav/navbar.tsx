@@ -20,7 +20,7 @@ const LINKS = [
   { href: "/insights", label: "Insights" },
 ];
 
-export function Navbar() {
+export function Navbar({ sampleCatalog = false }: { sampleCatalog?: boolean }) {
   const customer = useCustomer();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -43,9 +43,11 @@ export function Navbar() {
         menuButton.current?.focus();
       }}
     >
-      {!customer.production && <aside aria-label={customer.demo ? "Demo notice" : "Preview notice"} className="flex h-8 items-center justify-center bg-ink px-3 text-center text-[11px] font-medium text-paper sm:text-xs">
-        {customer.demo ? "Demo · Sample homes & prices. No bookings." : "Preview · Sample homes & prices."}
-      </aside>}
+      {sampleCatalog && !pathname.startsWith("/admin") && (
+        <aside data-catalog-notice aria-label="Sample inventory" className="flex h-8 items-center justify-center border-b border-line bg-paper px-3 text-center text-[11px] font-semibold text-muted sm:text-xs">
+          Demo properties · Sample prices and availability
+        </aside>
+      )}
       <nav aria-label="Main" className="mx-auto flex h-[72px] max-w-[var(--layout-max)] items-center gap-2 px-[var(--layout-gutter)] xl:gap-7">
         <Logo size="md" />
 
@@ -59,7 +61,7 @@ export function Navbar() {
         </ul>
 
         <div className="ml-auto flex items-center gap-2">
-          <button
+          {!["/", "/search", "/projects"].includes(pathname) && <button
             type="button"
             onClick={() => { setMobileOpen(false); setPaletteOpen(true); }}
             className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line bg-raised text-sm text-muted hover:border-line-strong xl:px-3"
@@ -70,7 +72,7 @@ export function Navbar() {
             <kbd aria-hidden="true" className="hidden rounded border border-line bg-sunk px-1.5 py-0.5 font-sans text-[10px] text-faint xl:inline">
               ⌘K
             </kbd>
-          </button>
+          </button>}
 
           <Link href="/compare" aria-current={pathname === "/compare" ? "page" : undefined}
             className={cn(

@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
@@ -12,6 +11,7 @@ import { Footer } from "@/components/nav/footer";
 import { CommandPalette } from "@/components/search/command-palette";
 import { AssistantRail } from "@/components/ai/assistant-rail";
 import { isDemoDeployment, isProductionDeployment, supabaseConfig } from "@/lib/deployment";
+import { getStore, prepareStore } from "@/lib/data/store";
 
 export const dynamic = "force-dynamic";
 
@@ -38,27 +38,37 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F8F7F3" },
-    { media: "(prefers-color-scheme: dark)", color: "#111815" },
-  ],
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
 
+async function CatalogNavbar() {
+  let sample = true;
+  if (isProductionDeployment()) {
+    try {
+      await prepareStore();
+      sample = getStore().source === "sample";
+    } catch {
+      sample = false;
+    }
+  }
+  return <Navbar sampleCatalog={sample} />;
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const demo = isDemoDeployment();
   const production = isProductionDeployment();
   return (
-    <html style={!production ? { "--nav-h": "104px" } as CSSProperties : undefined} lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body>
         <NuqsAdapter>
           <Providers authConfigured={!demo && !!supabaseConfig()} production={production} demo={demo}>
             <ScrollRestoration />
             <div className="site-chrome">
               <Suspense fallback={<div className="h-[var(--nav-h)] border-b border-line" />}>
-                <Navbar />
+                <CatalogNavbar />
               </Suspense>
             </div>
             {children}

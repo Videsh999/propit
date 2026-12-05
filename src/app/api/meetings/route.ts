@@ -1,7 +1,7 @@
 import { meetingSchema } from "@/lib/submissions/schema";
 import { indiaToday } from "@/lib/date";
 import { getProjectBySlug, getPropertyBySlug } from "@/lib/data/repository";
-import { prepareStore } from "@/lib/data/store";
+import { getStore, prepareStore } from "@/lib/data/store";
 import { readJson, apiError, HttpError } from "@/lib/api/http";
 import { submissionIdentity, saveSubmission } from "@/lib/submissions/save";
 
@@ -18,6 +18,9 @@ export async function POST(request: Request) {
     if (meeting.date < indiaToday()) return Response.json({ error: "Please check these.", fields: { date: "Choose today or a later date." } }, { status: 400 });
     const identity = await submissionIdentity(request);
     await prepareStore();
+    if ((meeting.projectSlug || meeting.propertySlug) && getStore().source === "sample") {
+      throw new HttpError(409, "Enquiries are unavailable for demo properties.", "sample_inventory");
+    }
     let subject: { kind: "property" | "project"; slug: string; label: string } | null = null;
     if (meeting.projectSlug) {
       const project = getProjectBySlug(meeting.projectSlug);

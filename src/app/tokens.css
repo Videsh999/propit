@@ -1,9 +1,9 @@
 :root, [data-theme] {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --paper: light-dark(#f8f7f3, #111815);
+  --paper: light-dark(#ffffff, #111815);
   --paper-raised: light-dark(#ffffff, #19231e);
-  --paper-sunk: light-dark(#eeefe9, #151f1a);
+  --paper-sunk: light-dark(#ffffff, #151f1a);
   --paper-inverse: light-dark(#143d32, #dce8df);
   --line: light-dark(#e2e7e3, #384b41);
   --line-strong: light-dark(#7b8980, #82988a);

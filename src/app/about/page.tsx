@@ -4,7 +4,6 @@ import { getStore, prepareStore } from "@/lib/data/store";
 import { buildStoryData } from "@/lib/story/story-data";
 import { LifeDiagram } from "@/components/about/life-diagram";
 import { formatCount } from "@/lib/format";
-import { isProductionDeployment } from "@/lib/deployment";
 
 export const metadata: Metadata = {
   title: "About PropIT",
@@ -71,7 +70,7 @@ export default async function AboutPage() {
           the architecture is Hyderabad-specific; the city is a row in a table.
         </p>
         <p className="text-[15px] text-faint">
-          {isProductionDeployment() ? "Listings come from the published PropIT catalog. Confirm availability, pricing and legal documentation with the seller before making a decision." : "This is development data, built to demonstrate the product end to end. It is not live market inventory, and no listing here is for sale."}
+          {store.source === "sample" ? "The current catalog shows demo properties and sample prices." : "Listings come from the published PropIT catalog. Confirm availability, pricing and legal documentation with the seller before making a decision."}
         </p>
       </div>
 

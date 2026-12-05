@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { ChevronDown, Bookmark, MessageCircle, Inbox, SlidersHorizontal, MapPin, Search as SearchIcon } from "lucide-react";
+import { ChevronDown, Bookmark, Inbox, MessageCircle, SlidersHorizontal, Search as SearchIcon } from "lucide-react";
 import { PropitMap } from "@/components/map/propit-map";
 import { MapCommandBar } from "@/components/map/map-command-bar";
 import { AnchorsPanel } from "@/components/anchors/anchors-panel";
@@ -10,7 +10,7 @@ import { LocalityPanel } from "@/components/locality/locality-panel";
 import { PropertyPreview } from "@/components/property/property-preview";
 import { PropertyCard } from "@/components/property/property-card";
 import { FilterBar } from "@/components/filters/filter-bar";
-import { SearchInput } from "@/components/search/search-input";
+import { LocalityFilter } from "@/components/filters/locality-filter";
 import { PropertyCardSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Feedback } from "@/components/ui/feedback";
@@ -24,6 +24,7 @@ import { BottomSheet, type Detent } from "@/components/ui/bottom-sheet";
 import { useSelectedProperty } from "@/lib/hooks/use-selected-property";
 import { useBoundsDrift } from "@/lib/hooks/use-bounds-drift";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
+import { selectSearchLocalities } from "@/lib/map/select-localities";
 
 type LocalityLite = Pick<Locality, "slug" | "name" | "center" | "boundary" | "avgPriceSqft">;
 
@@ -48,15 +49,14 @@ export function DiscoveryView({
   const {
     setBounds, viewMode, anchors, filters, select,
     selectedLocalitySlug, selectedPropertyId, saveSearch, savedSearches,
-    radius, setRadius, sort, setSort, setFiltersOpen, setAnchorsOpen, setAssistantOpen, setViewMode,
+    radius, setRadius, sort, setSort, setFiltersOpen, setViewMode,
   } = useDiscovery();
 
   const { data: queryData, isLoading: queryLoading, isPlaceholderData, isError, error, refetch } = useProperties({ limit: 40 });
-  const focusedLocality = filters.localitySlugs.length === 1
-    ? localities.find(({ slug }) => slug === filters.localitySlugs[0])
-    : undefined;
-  const data = focusedLocality && isPlaceholderData ? undefined : queryData;
-  const isLoading = queryLoading || Boolean(focusedLocality && isPlaceholderData);
+  const selectedLocalities = localities.filter(({ slug }) => filters.localitySlugs.includes(slug));
+  const focusedLocality = selectedLocalities.length === 1 ? selectedLocalities[0] : undefined;
+  const data = selectedLocalities.length && isPlaceholderData ? undefined : queryData;
+  const isLoading = queryLoading || Boolean(selectedLocalities.length && isPlaceholderData);
   const { data: zone } = useZone();
   const [savedNote, setSavedNote] = useState(false);
   const [detent, setDetent] = useState<Detent>(1);
@@ -80,10 +80,17 @@ export function DiscoveryView({
   const showMap = viewMode !== "list";
   const showList = viewMode !== "map";
 
+  const localityBar = (
+    <div className="relative z-[44] shrink-0 border-b border-line bg-paper px-4 py-2.5">
+      <div className="max-w-[480px]">
+        <LocalityFilter items={localities} value={filters.localitySlugs} onChange={slugs => selectSearchLocalities(slugs, localities)} />
+      </div>
+    </div>
+  );
+
   const resultsHeader = (
     <>
       <div className="space-y-3 border-b border-line px-4 py-3">
-        <SearchInput size="md" placeholder="Add localities or describe what you want…" localities={localities} />
         <FilterBar />
       </div>
       <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
@@ -94,7 +101,7 @@ export function DiscoveryView({
             <>
               <span className="tnum font-semibold text-ink">{formatCount(data?.total ?? 0)}</span>{" "}
               {data?.total === 1 ? "home" : "homes"}
-              {focusedLocality && <span> in {focusedLocality.name}</span>}
+              {selectedLocalities.length > 0 && <span> in {selectedLocalities.map(locality => locality.name).join(", ")}</span>}
               {anchors.length > 0 && <span className="text-faint"> in your zone</span>}
             </>
           )}
@@ -107,7 +114,7 @@ export function DiscoveryView({
                   filters.bedrooms.length ? `${filters.bedrooms.join("/")} BHK` : null,
                   filters.priceMax ? `under ₹${(filters.priceMax / 1e7).toFixed(2)} Cr` : null,
                   anchors.length ? `near ${anchors.map((a) => a.label).join(" & ")}` : null,
-                  filters.localitySlugs[0] ?? null,
+                  selectedLocalities.map(locality => locality.name).join(" & ") || null,
                 ]
                   .filter(Boolean)
                   .join(" · ") || "Saved search",
@@ -178,8 +185,8 @@ export function DiscoveryView({
         points={data?.points ?? []}
         contextPoints={data?.contextPoints ?? []}
         localityCounts={data?.localityCounts ?? []}
-        projects={focusedLocality ? projects.filter((project) => localityById.get(project.localityId) === focusedLocality.name) : projects}
-        localities={focusedLocality ? [focusedLocality] : localities}
+        projects={selectedLocalities.length ? projects.filter(project => selectedLocalities.some(({ slug }) => project.localityId === `loc_${slug}`)) : projects}
+        localities={selectedLocalities.length ? selectedLocalities : localities}
         pois={pois}
         zone={zone?.zone ?? null}
         onBoundsChange={setBounds}
@@ -218,8 +225,9 @@ export function DiscoveryView({
   // ---- Mobile: the map owns the screen, results live in a sheet ----
   if (isMobile) {
     return (
-      <div className="relative h-[calc(100svh-var(--nav-h))] overflow-hidden">
-        {mapPane}
+      <div className="flex h-[calc(100svh-var(--nav-h))] flex-col">
+        {localityBar}
+        <div className="relative min-h-0 flex-1 overflow-hidden">{mapPane}</div>
 
         <AnimatePresence>
           {selectedPropertyId && <PropertyPreview key={selectedPropertyId} error={preview.isError} onRetry={() => void preview.refetch()}
@@ -240,8 +248,6 @@ export function DiscoveryView({
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(12svh+12px)] z-30 flex justify-center gap-1.5 px-3">
             <SheetPill icon={SearchIcon} label={`${formatCount(data?.total ?? 0)} homes`} onClick={() => setDetent(1)} />
             <SheetPill icon={SlidersHorizontal} label="Filters" onClick={() => { setDetent(1); setFiltersOpen(true); }} />
-            <SheetPill icon={MapPin} label="Anchors" onClick={() => setAnchorsOpen(true)} />
-            <SheetPill icon={MessageCircle} label="Ask" onClick={() => setAssistantOpen(true)} />
           </div>
         )}
       </div>
@@ -250,7 +256,9 @@ export function DiscoveryView({
 
   // ---- Desktop: map and results side by side ----
   return (
-    <div className="flex h-[calc(100svh-var(--nav-h))]">
+    <div className="flex h-[calc(100svh-var(--nav-h))] flex-col">
+      {localityBar}
+      <div className="flex min-h-0 flex-1">
       {showMap && (
         <div className={cn("relative min-h-0 flex-1", showList && "border-r border-line")}>
           {mapPane}
@@ -280,6 +288,7 @@ export function DiscoveryView({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

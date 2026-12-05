@@ -21,7 +21,7 @@ test("Vercel production cannot be downgraded to generated preview inventory", as
   } finally { for (const key of Object.keys(process.env)) if (!(key in previous)) delete process.env[key]; Object.assign(process.env, previous); }
 });
 
-test("production serves an empty catalog before publication and loads the first published snapshot", async (context) => {
+test("production serves the demo inventory until the first published snapshot is available", async (context) => {
   const previous = { ...process.env };
   const locality = generate().localities[0];
   const payload = {
@@ -45,11 +45,15 @@ test("production serves an empty catalog before publication and loads the first 
 
     await prepareStore();
     assert.equal(fetchMock.mock.callCount(), 1);
-    assert.deepEqual(getStore().properties, []);
-    assert.deepEqual(getStore().localities, []);
+    assert.equal(getStore().source, "sample");
+    assert.ok(getStore().properties.length > 0);
+    assert.ok(getStore().localities.some(entry => entry.slug === "gachibowli"));
+    assert.ok(getStore().localities.some(entry => entry.slug === "nanakramguda"));
 
     published = true;
     await prepareStore();
+    assert.equal(getStore().source, "published");
+    assert.deepEqual(getStore().properties, []);
     assert.equal(getStore().localities[0]?.id, locality.id);
     assert.equal(fetchMock.mock.callCount(), 3);
 

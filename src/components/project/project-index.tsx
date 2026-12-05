@@ -13,13 +13,12 @@ import styles from "@/components/browse/browse.module.css";
 
 export interface IndexProject extends Project { developerName: string; localityName: string; localitySlug: string }
 const STATUSES: ProjectStatus[] = ["new_launch", "under_construction", "ready", "upcoming"];
-const INITIAL = { query: "", status: "", configuration: "", budget: "", locality: "", rera: false };
+const INITIAL = { query: "", status: "", configuration: "", budget: "", localities: [] as string[], rera: false };
 
 export function ProjectIndex({ projects, leadIds }: { projects: IndexProject[]; leadIds: string[] }) {
   const [filters, setFilters] = useState(INITIAL);
   const [sort, setSort] = useState("featured");
   const [shown, setShown] = useState(12);
-  const [localityReset, setLocalityReset] = useState(0);
   const [mobileFilters, setMobileFilters] = useState(false);
   const resultsRef = useRef<HTMLElement>(null);
   function showResults() {
@@ -27,7 +26,7 @@ export function ProjectIndex({ projects, leadIds }: { projects: IndexProject[]; 
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   }
   function update(patch: Partial<typeof INITIAL>) { setFilters((current) => ({ ...current, ...patch })); setShown(12); }
-  function reset() { setFilters(INITIAL); setShown(12); setLocalityReset((value) => value + 1); }
+  function reset() { setFilters(INITIAL); setShown(12); }
   const eligible = useMemo(() => {
     const term = filters.query.trim().toLowerCase();
     return projects.filter((project) =>
@@ -40,25 +39,21 @@ export function ProjectIndex({ projects, leadIds }: { projects: IndexProject[]; 
   }, [projects, filters.query, filters.status, filters.configuration, filters.budget, filters.rera]);
   const localities = useMemo(() => {
     const bySlug = new Map<string, LocalityOption>();
-    for (const project of projects) bySlug.set(project.localitySlug, { slug: project.localitySlug, name: project.localityName, count: 0 });
-    for (const project of eligible) {
-      const entry = bySlug.get(project.localitySlug)!;
-      entry.count = (entry.count ?? 0) + 1;
-    }
+    for (const project of projects) if (project.localitySlug) bySlug.set(project.localitySlug, { slug: project.localitySlug, name: project.localityName });
     return [...bySlug.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [projects, eligible]);
+  }, [projects]);
   const configurations = useMemo(() => [...new Set(projects.flatMap((project) => project.configurations))].sort(), [projects]);
   const matches = useMemo(() => {
     const ranks = new Map(leadIds.map((id, index) => [id, index]));
-    return eligible.filter((project) => !filters.locality || project.localitySlug === filters.locality)
+    return eligible.filter((project) => !filters.localities.length || filters.localities.includes(project.localitySlug))
       .sort((a, b) => sort === "price_asc" ? (a.priceMin || Infinity) - (b.priceMin || Infinity) : sort === "price_desc" ? (b.priceMin || -Infinity) - (a.priceMin || -Infinity)
         : (ranks.get(a.id) ?? leadIds.length) - (ranks.get(b.id) ?? leadIds.length) || a.name.localeCompare(b.name));
-  }, [eligible, leadIds, filters.locality, sort]);
+  }, [eligible, leadIds, filters.localities, sort]);
 
   return (
     <>
       <div className={styles.toolbar}>
-        <p role="status" className={styles.count}><strong>{matches.length}</strong> {matches.length === 1 ? "project" : "projects"}{filters.locality && ` in ${localities.find(({ slug }) => slug === filters.locality)?.name}`}</p>
+        <p role="status" className={styles.count}><strong>{matches.length}</strong> {matches.length === 1 ? "project" : "projects"}{filters.localities.length > 0 && ` in ${localities.filter(({ slug }) => filters.localities.includes(slug)).map(({ name }) => name).join(", ")}`}</p>
         <div className={styles.toolbarActions}>
           <Button className={styles.mobileToggle} size="sm" onClick={() => setMobileFilters(!mobileFilters)} aria-expanded={mobileFilters} aria-controls="project-filters"><SlidersHorizontal size={14} /> Filters</Button>
           <div className={styles.sort}><select aria-label="Sort projects" value={sort} onChange={(event) => { setSort(event.target.value); setShown(12); }}>
@@ -76,7 +71,7 @@ export function ProjectIndex({ projects, leadIds }: { projects: IndexProject[]; 
             <label className={styles.field}><span>Starting budget</span><select aria-label="Starting budget" value={filters.budget} onChange={(event) => update({ budget: event.target.value })}><option value="">Any budget</option>{[1, 2, 3, 5].map((crore) => <option key={crore} value={crore * 1e7}>Up to ₹{crore} Cr</option>)}</select><ChevronDown size={13} aria-hidden="true" /></label>
             <label className={styles.check}><input type="checkbox" checked={filters.rera} onChange={(event) => update({ rera: event.target.checked })} /> RERA marked projects</label>
           </div>
-          <div className={styles.localitySection}><LocalityFilter key={localityReset} items={localities} value={filters.locality} onChange={(locality) => update({ locality })} countLabel="projects" /></div>
+          <div className={styles.localitySection}><LocalityFilter items={localities} value={filters.localities} onChange={localities => update({ localities })} /></div>
           <Button variant="primary" className={cn(styles.mobileToggle, "mt-5 w-full")} onClick={showResults}>Show {matches.length} {matches.length === 1 ? "project" : "projects"}</Button>
         </aside>
         <section ref={resultsRef} aria-label="Project results" className={styles.results}>

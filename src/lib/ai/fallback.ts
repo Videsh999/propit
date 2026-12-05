@@ -7,7 +7,7 @@ import { runTool, type ClientAction, type ToolContext } from "./tools";
 import { bhkLabel, formatArea, formatDistance, formatPrice, formatPriceSqft, formatRent, furnishingLabel, possessionLabel, propertyTypeLabel } from "@/lib/format";
 import { localityIntelligence, nearbyPlaces } from "@/lib/data/repository";
 import { findLocalities, lookupKnowledge, showcaseSource } from "./knowledge";
-import { OFFICIAL_SOURCES, SHOWCASE_NOTE, type AssistantSource } from "./sources";
+import { catalogNote, OFFICIAL_SOURCES, type AssistantSource } from "./sources";
 
 /**
  * Deterministic concierge used when no LLM key is configured.
@@ -101,7 +101,7 @@ export async function fallbackConcierge(
             ".",
         );
       }
-      return { text: [...lines, "", SHOWCASE_NOTE].join("\n"), actions, statuses, sources: [showcaseSource(l.name, "/locality/" + l.slug)] };
+      return { text: [...lines, "", catalogNote()].join("\n"), actions, statuses, sources: [showcaseSource(l.name, "/locality/" + l.slug)] };
     }
   }
 
@@ -144,7 +144,7 @@ export async function fallbackConcierge(
     } else {
       lines.push("", "Nothing matches every constraint, and I couldn't find a small change that would help. Try widening a distance or the budget.");
     }
-    return { text: [...lines, "", SHOWCASE_NOTE].join("\n"), actions, statuses, sources: out.sources };
+    return { text: [...lines, "", catalogNote()].join("\n"), actions, statuses, sources: out.sources };
   }
 
   // --- plain search ---
@@ -188,7 +188,7 @@ export async function fallbackConcierge(
       }
       lines.push("", "Want me to narrow this by distance from somewhere that matters to you?");
     }
-    return { text: [...lines, "", SHOWCASE_NOTE].join("\n"), actions, statuses, sources: out.sources };
+    return { text: [...lines, "", catalogNote()].join("\n"), actions, statuses, sources: out.sources };
   }
 
   // --- nothing actionable ---
@@ -239,7 +239,7 @@ function describeProperty(property: Property, question: string): string {
   if (/\b(?:floor plan|brochure|cost sheet|specifications)\b/i.test(question)) {
     lines.push(property.floorPlanUrl ? "A floor plan is listed on the property page." : "This listing has no floor plan on file.");
     if (project) lines.push(`The linked development is ${project.name}. Open its project page for any documents the catalog contains.`);
-    return [...lines, "", SHOWCASE_NOTE].join("\n");
+    return [...lines, "", catalogNote()].join("\n");
   }
   const locationQuestion = /\b(?:nearby|metro|schools?|hospitals?|parks?|commute|distance|surroundings)\b/i.test(question);
 
@@ -274,6 +274,6 @@ function describeProperty(property: Property, question: string): string {
     }
     lines.push("", amenities.length ? `**Listed amenities** ${amenities.join(", ")}.` : "The listing has no amenity details.");
   }
-  lines.push("", SHOWCASE_NOTE);
+  lines.push("", catalogNote());
   return lines.join("\n");
 }

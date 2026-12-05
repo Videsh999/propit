@@ -1,6 +1,6 @@
 import { apiError, HttpError } from "@/lib/api/http";
 import { requestBudget } from "@/lib/api/rate-limit";
-import { prepareStore } from "@/lib/data/store";
+import { getStore, prepareStore } from "@/lib/data/store";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPropertiesByIds } from "@/lib/data/repository";
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 60);
-  if (!ids.length) return NextResponse.json({ items: [] });
+  if (!ids.length) return NextResponse.json({ items: [], catalogSource: getStore().source });
 
   /**
    * Anchors may ride along so a home fetched on its own still knows how well it
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
     };
   });
 
-  return NextResponse.json({ items });
+  return NextResponse.json({ items, catalogSource: getStore().source });
 
   } catch (error) { return apiError(error); }
 }

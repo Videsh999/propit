@@ -2,17 +2,15 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Bath, BedDouble, ChevronDown, Grid2X2, Heart, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
+import { Bath, BedDouble, ChevronDown, Grid2X2, Heart, MapPin, SlidersHorizontal } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { AnchorsPanel } from "@/components/anchors/anchors-panel";
 import { FilterBar } from "@/components/filters/filter-bar";
 import { LocalityFilter } from "@/components/filters/locality-filter";
 import { LocalityPanel } from "@/components/locality/locality-panel";
-import { MapToolbar } from "@/components/map/map-toolbar";
 import { PropertyPreview } from "@/components/property/property-preview";
-import { SearchInput } from "@/components/search/search-input";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { Img } from "@/components/ui/img";
 import { useCustomer } from "@/components/auth/auth-provider";
@@ -22,13 +20,13 @@ import { activeFilterCount } from "@/lib/data/filters";
 import { formatArea, formatCount, formatPrice, formatRent, possessionLabel, propertyTypeLabel } from "@/lib/format";
 import { BudgetMeter } from "@/components/filters/budget-meter";
 import { AMENITIES } from "@/lib/data/developers";
-import { ORR_BBOX } from "@/lib/map/viewport";
+import { selectSearchLocalities } from "@/lib/map/select-localities";
 import type { MapProject } from "@/components/map/propit-map";
 import { usePoiViewport } from "@/lib/hooks/use-poi-viewport";
 import { useProperties, useZone, type PropertiesResponse } from "@/lib/hooks/use-properties";
 import { useSelectedProperty } from "@/lib/hooks/use-selected-property";
 import { filtersToParams, useDiscovery } from "@/store/discovery";
-import type { ListingType, Locality, PropertyFilters, PropertyType, ScoredProperty } from "@/types";
+import type { ListingType, Locality, PropertyFilters, ScoredProperty } from "@/types";
 import styles from "./hero.module.css";
 
 const PropitMap = dynamic(() => import("@/components/map/propit-map").then((module) => module.PropitMap), {
@@ -38,9 +36,7 @@ const PropitMap = dynamic(() => import("@/components/map/propit-map").then((modu
 
 type LocalityLite = Pick<Locality, "slug" | "name" | "center" | "boundary" | "avgPriceSqft">;
 
-const POPULAR = ["kokapet", "gachibowli", "financial-district", "tellapur"];
 const EMPTY_POINTS: PropertiesResponse["points"] = [];
-const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "independent_house", "penthouse", "plot", "farmhouse", "commercial"];
 const SORTS = [["relevance", "Most relevant"], ["fit", "Best fit"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["area_desc", "Largest first"], ["newest", "Newest"]] as const;
 
 export function Hero({ localities, mapProjects, initialResults, prime, projects, children }: {
@@ -54,18 +50,15 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
   const projectById = useMemo(() => new Map(mapProjects.map(project => [project.id, project])), [mapProjects]);
   const {
     filters, setFilters, resetFilters, anchors, radius, polygon, useBounds, sort,
-    setBounds, setUseBounds, selectedLocalitySlug, selectedPropertyId,
-    filtersOpen, setFiltersOpen, setRadius, setPolygon, setDrawMode, fitBounds, select,
-    setAnchorsOpen, layers, flyTo, setSort,
+    setBounds, selectedLocalitySlug, selectedPropertyId,
+    filtersOpen, setFiltersOpen, select, layers, flyTo, setSort,
   } = useDiscovery(useShallow((s) => ({
     filters: s.filters, setFilters: s.setFilters, resetFilters: s.resetFilters,
     anchors: s.anchors, radius: s.radius, polygon: s.polygon, useBounds: s.useBounds, sort: s.sort,
-    setBounds: s.setBounds, setUseBounds: s.setUseBounds, selectedLocalitySlug: s.selectedLocalitySlug,
+    setBounds: s.setBounds, selectedLocalitySlug: s.selectedLocalitySlug,
     selectedPropertyId: s.selectedPropertyId, filtersOpen: s.filtersOpen, setFiltersOpen: s.setFiltersOpen,
-    setRadius: s.setRadius, setPolygon: s.setPolygon, setDrawMode: s.setDrawMode,
-    fitBounds: s.fitBounds, select: s.select, setAnchorsOpen: s.setAnchorsOpen, layers: s.layers, flyTo: s.flyTo, setSort: s.setSort,
+    select: s.select, layers: s.layers, flyTo: s.flyTo, setSort: s.setSort,
   })));
-  const [localityReset, setLocalityReset] = useState(0);
   const filterCount = activeFilterCount(filters);
   const isDefault = filters.listingType === "buy" && !filterCount
     && !anchors.length && !radius && !polygon && !useBounds && sort === "relevance";
@@ -77,19 +70,16 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
   const updating = !isDefault && (!data || isPlaceholderData) && !isError;
   const preview = useSelectedProperty(isPlaceholderData && !isDefault ? undefined : results?.items);
   const searchHref = `/search?${filtersToParams(filters, anchors, radius)}`;
-  const popular = localities.filter(({ slug }) => POPULAR.includes(slug));
   const currentLocality = filters.localitySlugs.length === 1 ? filters.localitySlugs[0] : "";
 
   const focusedLocality = localities.find(({ slug }) => slug === currentLocality);
-  const sidebarLocalities = useMemo(() => {
-    const counts = new Map(results?.localityCounts.map(({ slug, count }) => [slug, count]));
-    return localities.map(({ slug, name }) => ({ slug, name, count: updating || filters.localitySlugs.length > 0 ? undefined : counts.get(slug) ?? 0 }));
-  }, [localities, results?.localityCounts, updating, filters.localitySlugs.length]);
-  const mapLocalities = useMemo(() => focusedLocality ? [focusedLocality] : localities, [focusedLocality, localities]);
-  const scopedProjects = useMemo(() => focusedLocality
-    ? mapProjects.filter(({ localityId }) => localityId === `loc_${focusedLocality.slug}`)
-    : mapProjects, [focusedLocality, mapProjects]);
-  const hasMapScope = Boolean(filters.localitySlugs.length || radius || polygon || useBounds);
+  const selectedNames = localities.filter(({ slug }) => filters.localitySlugs.includes(slug)).map(({ name }) => name);
+  const mapLocalities = useMemo(() => filters.localitySlugs.length
+    ? localities.filter(({ slug }) => filters.localitySlugs.includes(slug))
+    : localities, [filters.localitySlugs, localities]);
+  const scopedProjects = useMemo(() => filters.localitySlugs.length
+    ? mapProjects.filter(({ localityId }) => mapLocalities.some(({ slug }) => localityId === `loc_${slug}`))
+    : mapProjects, [filters.localitySlugs.length, mapLocalities, mapProjects]);
   const mapCount = updating ? "Updating homes…" : results
     ? `${formatCount(results.total)} ${results.total === 1 ? "home" : "homes"}`
     : isError ? "Homes unavailable" : "Finding homes…";
@@ -100,22 +90,10 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
     setFilters({ listingType, priceMin: null, priceMax: null });
   }
 
-  function chooseLocality(slug: string) {
-    select(null);
-    setAnchorsOpen(false);
-    setRadius(null);
-    setPolygon(null);
-    setDrawMode("none");
-    setUseBounds(false);
-    setFilters({ localitySlugs: slug ? [slug] : [] });
-    if (!slug && !focusedLocality) fitBounds(ORR_BBOX);
-  }
-
   function resetBrowsing() {
     resetFilters();
-    chooseLocality("");
+    selectSearchLocalities([], localities);
     setSort("relevance");
-    setLocalityReset((value) => value + 1);
   }
 
   return (
@@ -124,9 +102,7 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
         <aside className={styles.mapControls} aria-label="Map filters and localities">
           <div className={styles.searchPanel} role="group" aria-label="Map property filters">
             <div className={styles.searchHeading}>
-              <span className={styles.mapEyebrow}><MapPin size={14} aria-hidden="true" /> Hyderabad <span>Property atlas</span></span>
-              <h1 id="home-title">Find your <br /><span>place.</span></h1>
-              <p>A better way to call Hyderabad home.</p>
+              <h1 id="home-title">Find a home in Hyderabad</h1>
             </div>
             <div className={styles.listingTabs} aria-label="Listing type">
               {(["buy", "rent"] as const).map((type) => (
@@ -136,7 +112,8 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
               ))}
             </div>
             <div className={styles.searchRow}>
-              <SearchInput className={styles.searchInput} size="md" placeholder="Add localities or a landmark" localities={localities} stayOnMap />
+              <div className={styles.searchInput}><LocalityFilter items={localities} value={filters.localitySlugs}
+                onChange={slugs => selectSearchLocalities(slugs, localities)} /></div>
               <BudgetMeter />
               <div className={styles.selectWrap}>
                 <select aria-label="Bedrooms" value={filters.bedrooms.length > 1 ? "multiple" : filters.bedrooms[0] ?? ""} onChange={(event) => setFilters({ bedrooms: event.target.value ? [Number(event.target.value)] : [] })}>
@@ -150,12 +127,9 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
             </div>
           </div>
           <div className={styles.sidebarScroll}>
-            <div className={styles.sidebarLocalities}>
-              <LocalityFilter key={localityReset} items={sidebarLocalities} value={currentLocality || (filters.localitySlugs.length ? "multiple" : "")} onChange={chooseLocality} />
-            </div>
             <div className={styles.railResults}>
               <div className={styles.railResultHeader}>
-                <p aria-live="polite">{mapCount}<span>{focusedLocality?.name ?? "Across Hyderabad"}</span></p>
+                <p aria-live="polite">{mapCount}<span>{selectedNames.join(", ") || "Across Hyderabad"}</span></p>
                 <Link href={searchHref}>View all</Link>
               </div>
               {!isError && results?.items.slice(0, 2).map((property) => (
@@ -192,18 +166,7 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
               onBoundsChange={setBounds}
             />
           </div>
-          <div className={styles.mapTools}><MapToolbar localities={localities} /></div>
           <div className={styles.mapFooter}>
-            <div className={styles.localities} role="group" aria-label="Popular localities">
-              <button aria-pressed={!hasMapScope} onClick={() => chooseLocality("")}>
-                <LocateFixed size={14} aria-hidden="true" /> Hyderabad
-              </button>
-              {popular.map((locality) => (
-                <button key={locality.slug} aria-pressed={currentLocality === locality.slug} onClick={() => chooseLocality(locality.slug)}>
-                  {locality.name}
-                </button>
-              ))}
-            </div>
             {layers.priceHeat && layers.localities && (
               <div className={styles.legend}>
                 <span>Price per sq.ft</span>
@@ -232,22 +195,12 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
             <Link href={searchHref} className={styles.textLink}>Explore all homes</Link>
           </div>
           <div className={styles.resultOptions} role="group" aria-label="Property browsing options">
-            <label><span>Locality</span><div className={styles.optionSelect}><select aria-label="Property locality" value={filters.localitySlugs.length > 1 ? "multiple" : currentLocality} onChange={(event) => chooseLocality(event.target.value)}>
-              <option value="">All localities</option>{localities.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
-              {filters.localitySlugs.length > 1 && <option value="multiple" disabled>Multiple localities</option>}
-            </select><ChevronDown size={13} aria-hidden="true" /></div></label>
-            <div><span className="mb-1 block text-xs text-muted">Budget</span><BudgetMeter /></div>
-            <label><span>Bedrooms</span><div className={styles.optionSelect}><select aria-label="Property bedrooms" value={filters.bedrooms.length > 1 ? "multiple" : filters.bedrooms[0] ?? ""} onChange={(event) => setFilters({ bedrooms: event.target.value ? [Number(event.target.value)] : [] })}><BedroomOptions filters={filters} /></select><ChevronDown size={13} aria-hidden="true" /></div></label>
-            <label><span>Property type</span><div className={styles.optionSelect}><select aria-label="Property type" value={filters.propertyTypes.length > 1 ? "multiple" : filters.propertyTypes[0] ?? ""} onChange={(event) => setFilters({ propertyTypes: event.target.value ? [event.target.value as PropertyType] : [] })}>
-              <option value="">All types</option>{PROPERTY_TYPES.map((type) => <option key={type} value={type}>{propertyTypeLabel(type)}</option>)}{filters.propertyTypes.length > 1 && <option value="multiple" disabled>Multiple types</option>}
-            </select><ChevronDown size={13} aria-hidden="true" /></div></label>
             <label><span>Sort by</span><div className={styles.optionSelect}><select aria-label="Property sort order" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>{SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><ChevronDown size={13} aria-hidden="true" /></div></label>
             <div className={styles.optionActions}>
-              <button type="button" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}><SlidersHorizontal size={14} aria-hidden="true" /> More filters{filterCount > 0 && ` (${filterCount})`}</button>
               {(filterCount > 0 || sort !== "relevance") && <button type="button" onClick={resetBrowsing}>Reset</button>}
             </div>
           </div>
-          <p className={styles.resultsSummary} role="status">{mapCount}{focusedLocality ? ` in ${focusedLocality.name}` : " across Hyderabad"} · {updating ? "Refreshing properties" : `Showing ${results?.items.length ?? 0} ${results?.items.length === 1 ? "property" : "properties"}`}</p>
+          <p className={styles.resultsSummary} role="status">{mapCount}{selectedNames.length ? ` in ${selectedNames.join(", ")}` : " across Hyderabad"} · {updating ? "Refreshing properties" : `Showing ${results?.items.length ?? 0} ${results?.items.length === 1 ? "property" : "properties"}`}</p>
           <div className={styles.results} aria-busy={updating}>
             {isError ? (
               <div className={styles.empty}>Couldn’t refresh homes. <button onClick={() => refetch()}>Try again</button></div>

@@ -30,7 +30,7 @@ const PropitMap = dynamic(() => import("@/components/map/propit-map").then((modu
 });
 
 export function PropertyDetail({
-  property, locality, project, developer, similar, nearby,
+  property, locality, project, developer, similar, nearby, sample,
 }: {
   property: Property;
   locality: Locality;
@@ -38,6 +38,7 @@ export function PropertyDetail({
   developer: Developer | null;
   similar: (Property & { localityName: string })[];
   nearby: NearbyPlace[];
+  sample: boolean;
 }) {
   const { pushRecent, setAssistantOpen, setViewedProperty, anchors } =
     useDiscovery();
@@ -83,17 +84,17 @@ export function PropertyDetail({
           <Link href={`/locality/${locality.slug}`} className="hover:text-ink">{locality.name}</Link><ChevronRight size={11} />
           <span className="truncate text-muted">{property.title}</span>
         </nav>
-        <div className="mb-3 flex justify-end"><DetailActions kind="property" id={property.id} slug={property.slug} title={property.title} /></div>
+        <div className="mb-3 flex justify-end"><DetailActions kind="property" id={property.id} slug={property.slug} title={property.title} sample={sample} /></div>
       </div>
       <PropertyGallery title={property.title} images={property.images} />
       <div className="mx-auto mt-8 grid max-w-[1440px] gap-10 px-5 md:px-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <header id="overview" className="scroll-mt-3">
             <div className="flex flex-wrap items-center gap-2">
-              <QualityBadge quality={property.dataQuality} />
+              {sample ? <Tag>Sample price</Tag> : <QualityBadge quality={property.dataQuality} />}
               <Tag>{propertyTypeLabel(property.propertyType)}</Tag>
               <Tag>{possessionLabel(property.possession)}</Tag>
-              {property.reraNumber && <Tag>RERA {property.reraNumber}</Tag>}
+              {!sample && property.reraNumber && <Tag>RERA {property.reraNumber}</Tag>}
             </div>
             <h1 className="mt-4 font-[family-name:var(--font-editorial)] text-[38px] leading-[1.02] tracking-[-0.045em] text-ink md:text-[54px]">
               {property.title}

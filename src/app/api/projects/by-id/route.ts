@@ -15,6 +15,6 @@ export async function GET(request: Request) {
       const project = store.projectById.get(id);
       return project ? [{ id, slug: project.slug, name: project.name, heroImage: project.heroImage, priceMin: project.priceMin, status: project.status, localityName: store.localityById.get(project.localityId)?.name ?? "Hyderabad", developerName: store.developerById.get(project.developerId)?.name ?? "" }] : [];
     });
-    return Response.json({ items }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ items, catalogSource: store.source }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return apiError(error); }
 }

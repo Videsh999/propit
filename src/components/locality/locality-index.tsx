@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCustomer } from "@/components/auth/auth-provider";
 import { useMemo, useRef, useState } from "react";
 import { ChevronDown, MapPin, SlidersHorizontal } from "lucide-react";
 import { Img } from "@/components/ui/img";
 import { Button } from "@/components/ui/button";
+import { LocalityFilter } from "@/components/filters/locality-filter";
 import { formatCount, formatPrice, formatPriceSqft } from "@/lib/format";
 import type { Locality } from "@/types";
 import { cn } from "@/lib/utils";
 import styles from "@/components/browse/browse.module.css";
 
-export function LocalityIndex({ localities }: { localities: Locality[] }) {
-  const { production } = useCustomer();
-  const [query, setQuery] = useState("");
+export function LocalityIndex({ localities, sample }: { localities: Locality[]; sample: boolean }) {
+  const [selected, setSelected] = useState<string[]>([]);
   const [corridor, setCorridor] = useState("");
   const [rate, setRate] = useState("");
   const [sort, setSort] = useState("inventory");
@@ -26,12 +25,12 @@ export function LocalityIndex({ localities }: { localities: Locality[] }) {
   }
   const corridors = useMemo(() => [...new Set(localities.map((locality) => locality.corridor.split("·")[0].trim()))].sort(), [localities]);
   const matches = useMemo(() => localities.filter((locality) =>
-    (!query.trim() || `${locality.name} ${locality.corridor}`.toLowerCase().includes(query.trim().toLowerCase()))
+    (!selected.length || selected.includes(locality.slug))
     && (!corridor || locality.corridor.split("·")[0].trim() === corridor)
     && (!rate || locality.avgPriceSqft <= Number(rate)),
   ).sort((a, b) => sort === "price_asc" ? a.avgPriceSqft - b.avgPriceSqft : sort === "price_desc" ? b.avgPriceSqft - a.avgPriceSqft
-    : sort === "momentum" ? b.momentumPct - a.momentumPct : b.inventoryCount - a.inventoryCount), [localities, query, corridor, rate, sort]);
-  function reset() { setQuery(""); setCorridor(""); setRate(""); setShown(12); }
+    : sort === "momentum" ? b.momentumPct - a.momentumPct : b.inventoryCount - a.inventoryCount), [localities, selected, corridor, rate, sort]);
+  function reset() { setSelected([]); setCorridor(""); setRate(""); setShown(12); }
 
   return <>
     <div className={styles.toolbar}>
@@ -45,11 +44,11 @@ export function LocalityIndex({ localities }: { localities: Locality[] }) {
       <aside id="locality-filters" aria-label="Locality filters" className={cn(styles.sidebar, mobileFilters && styles.sidebarOpen)}>
         <div className={styles.sidebarHeader}><h2>Filters</h2><button type="button" className={styles.reset} onClick={reset}>Reset all</button></div>
         <div className={styles.fields}>
-          <label className={styles.field}><span>Locality name</span><input type="search" aria-label="Locality name" placeholder="Find a neighbourhood" value={query} onChange={(event) => { setQuery(event.target.value); setShown(12); }} /></label>
+          <LocalityFilter items={localities} value={selected} onChange={slugs => { setSelected(slugs); setShown(12); }} />
           <label className={styles.field}><span>Hyderabad corridor</span><select aria-label="Hyderabad corridor" value={corridor} onChange={(event) => { setCorridor(event.target.value); setShown(12); }}><option value="">All corridors</option>{corridors.map((name) => <option key={name}>{name}</option>)}</select><ChevronDown size={13} aria-hidden="true" /></label>
           <label className={styles.field}><span>Average price per sq.ft</span><select aria-label="Average price per sq.ft" value={rate} onChange={(event) => { setRate(event.target.value); setShown(12); }}><option value="">Any price</option>{[6000, 10000, 15000].map((price) => <option key={price} value={price}>Up to ₹{price.toLocaleString("en-IN")}</option>)}</select><ChevronDown size={13} aria-hidden="true" /></label>
         </div>
-        <p className={styles.notice}>{production ? "Price indicators are estimates based on the published catalog." : "Prices and movement are modelled from demo inventory."}</p>
+        <p className={styles.notice}>{sample ? "Prices and trends are modelled from demo inventory." : "Price indicators are estimates based on the published catalog."}</p>
         <Button variant="primary" className={cn(styles.mobileToggle, "mt-5 w-full")} onClick={showResults}>Show {matches.length} {matches.length === 1 ? "locality" : "localities"}</Button>
       </aside>
       <section ref={resultsRef} aria-label="Locality results" className={styles.results}>

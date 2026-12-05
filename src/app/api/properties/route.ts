@@ -1,6 +1,6 @@
 import { apiError, HttpError } from "@/lib/api/http";
 import { requestBudget } from "@/lib/api/rate-limit";
-import { prepareStore } from "@/lib/data/store";
+import { getStore, prepareStore } from "@/lib/data/store";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { queryProperties, clusterFor, CLUSTER_MAX_ZOOM } from "@/lib/data/repository";
@@ -55,6 +55,7 @@ export async function GET(req: Request) {
     // available for integrations that request the complete response.
     const clusters = sp.get("clusters") === "0" ? [] : clusterFor(result.points, q.zoom);
     return NextResponse.json({
+      catalogSource: getStore().source,
       total: result.total,
       items: result.items,
       points: result.points,

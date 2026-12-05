@@ -4,18 +4,13 @@
 .mapCanvas, .mapPlaceholder { position: absolute; inset: 0; }
 .mapPlaceholder { display: grid; place-items: center; color: var(--ink-muted); font-size: 14px; }
 .mapControls {
-  display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 24px; z-index: 22;
-  padding: 28px 24px 20px; color: var(--ink); background: var(--paper-raised);
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 16px; z-index: 22;
+  padding: 32px 24px 20px; color: var(--ink); background: var(--paper-raised);
   border-right: 1px solid var(--line);
 }
 .searchPanel { min-width: 0; }
-.searchHeading { margin-bottom: 23px; }
-.mapEyebrow { display: flex; align-items: center; gap: 7px; margin-bottom: 23px; color: var(--accent); font-size: 12px; font-weight: 600; }
-.mapEyebrow svg { color: var(--highlight); }
-.mapEyebrow > span { margin-left: auto; font-size: 10px; font-weight: 500; color: var(--ink-faint); letter-spacing: .09em; text-transform: uppercase; }
-.searchHeading h1 { font-family: var(--font-editorial); font-size: 60px; font-weight: 400; line-height: 1; letter-spacing: -.05em; }
-.searchHeading h1 > span { color: var(--accent); font-style: italic; }
-.searchHeading p { margin-top: 17px; color: var(--ink-muted); font-size: 14px; letter-spacing: -.015em; }
+.searchHeading { margin-bottom: 20px; }
+.searchHeading h1 { max-width: 13ch; font-size: 38px; font-weight: 650; line-height: 1.12; letter-spacing: -.048em; }
 .listingTabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .listingTabs > * { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 35px; border-radius: 8px; color: var(--ink-muted); font-size: 14px; font-weight: 600; transition: color 160ms, background-color 160ms; }
 .listingTabs a:hover, .listingTabs button:hover { background: var(--accent-wash); color: var(--accent); }
@@ -23,8 +18,6 @@
 .listingTabs button[aria-pressed="true"]:hover { background: var(--accent-hover); }
 .searchRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 42px; gap: 9px; }
 .searchInput { grid-column: 1 / -1; min-width: 0; }
-.searchInput > div:first-child { border: 1px solid var(--line); border-radius: 11px; background: var(--paper); box-shadow: none; }
-.searchInput input { font-size: 14px; }
 .selectWrap { position: relative; min-width: 0; }
 .selectWrap select, .filterButton { height: 42px; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 14px; }
 .selectWrap select { appearance: none; padding: 0 24px 0 12px; }
@@ -35,8 +28,7 @@
 .filterLabel { display: none; }
 .filterCount { display: grid; position: absolute; right: -5px; top: -5px; width: 17px; height: 17px; place-items: center; border-radius: 50%; color: var(--accent-ink); background: var(--accent); font-size: 10px; font-weight: 700; }
 .sidebarScroll { min-height: 0; flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.sidebarLocalities { border-top: 1px solid var(--line); padding-top: 14px; }
-.railResults { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 15px; }
+.railResults { border-top: 1px solid var(--line); padding-top: 15px; }
 .railResultHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
 .railResultHeader p { font-size: 14px; font-weight: 600; }
 .railResultHeader p > span { display: block; margin-top: 3px; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
@@ -51,11 +43,7 @@
 .railHomeInfo small { display: block; margin-top: 3px; color: var(--ink-faint); font-size: 11px; }
 .railPin { flex-shrink: 0; color: var(--accent); }
 .railRetry { padding: 14px 0; font-size: 14px; color: var(--accent); }
-.mapTools { position: absolute; top: 16px; left: 16px; z-index: 22; }
 .mapFooter { position: absolute; bottom: 28px; left: 16px; z-index: 15; display: flex; flex-direction: column-reverse; align-items: start; max-width: calc(100% - 34px); gap: 8px; pointer-events: none; }
-.localities { display: flex; gap: 3px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 5px; border: 1px solid var(--glass-line); border-radius: 14px; background: var(--glass); backdrop-filter: blur(16px); box-shadow: var(--e2); pointer-events: auto; }
-.localities button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; border-radius: 9px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
-.localities button:hover, .localities button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
 .legend { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass); font-size: 11px; color: var(--ink-muted); }
 .legendScale { width: 56px; height: 6px; border-radius: 5px; background: linear-gradient(90deg,#248a3d,#c93400,#d70015); }
 .browseLink { display: inline-flex; position: absolute; right: 16px; bottom: 88px; z-index: 15; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--glass); backdrop-filter: blur(16px); color: var(--ink); font-size: 12px; font-weight: 600; box-shadow: var(--e1); }
@@ -67,7 +55,7 @@
 .textLink { display: inline-flex; flex-shrink: 0; min-height: 42px; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 15px; color: var(--ink); font-size: 14px; font-weight: 600; }
 .textLink:hover { background: var(--accent-wash); border-color: var(--accent-line); }
 .results { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; }
-.resultOptions { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)) auto; align-items: end; gap: 10px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper-raised); }
+.resultOptions { display: grid; grid-template-columns: minmax(0, 235px) auto; justify-content: space-between; align-items: end; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); background: var(--paper-raised); }
 .resultOptions > label { min-width: 0; }
 .resultOptions > label > span { display: block; margin-bottom: 6px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
 .optionSelect { position: relative; }
@@ -120,8 +108,7 @@
 .localityCard img, .projectCard img { transition: transform 650ms var(--ease); }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) { .card:hover { border-color: var(--accent-line); box-shadow: var(--e2); transform: translateY(-3px); } .card:hover .cardImage, .localityCard:hover img, .projectCard:hover img { transform: scale(1.045); } }
 @media (min-width:901px) and (max-height:760px) { .mapControls { gap: 18px; padding-top: 24px; } .mapEyebrow { margin-bottom: 17px; } .searchHeading h1 { font-size: 46px; } .searchHeading { margin-bottom: 19px; } .searchHeading p { margin-top: 13px; } .railResults { padding-top: 14px; } .railHome { padding-block: 7px; } .railImage { height: 54px; width: 54px; } }
-@media (max-width:1150px) and (min-width:901px) { .map { grid-template-columns: 335px minmax(0,1fr); } .mapControls { padding-inline: 20px; } .searchHeading h1 { font-size: 50px; } .mapFooter { max-width: calc(100% - 85px); } }
-@media (max-width:1100px) { .resultOptions { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width:1150px) and (min-width:901px) { .map { grid-template-columns: 335px minmax(0,1fr); } .mapControls { padding-inline: 20px; } .mapFooter { max-width: calc(100% - 85px); } }
 @media (max-width:900px) {
   .map { display: block; min-height: 570px; }
   .mapViewport { height: 100%; width: 100%; }
@@ -135,32 +122,21 @@
   .searchHeading h1 > span { margin-left: .15em; }
   .searchHeading p { margin-top: 9px; font-size: 12px; }
   .listingTabs { margin-bottom: 10px; }
-  .mapTools { left: auto; right: 10px; top: 93px; max-width: 50px; }
-  .mapTools [role="group"] { flex-direction: column; padding: 4px; border-radius: 12px; }
-  .mapTools [role="group"] button { min-height: 40px; width: 40px; padding-inline: 0; }
-  .mapTools [role="group"] button > span { display: none; }
-  .mapTools > div > div:not([role="group"]) { left: auto; right: calc(100% + 9px); top: 0; margin-top: 0; width: min(78vw,330px); max-height: min(60svh,420px); }
-  .mapTools > div > button { left: auto; right: 0; width: auto; padding-inline: 12px; min-height: 36px; }
   .results { gap: 18px; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); }
 }
 @media (max-width:600px) {
   .mapControls { top: 10px; left: 10px; padding: 16px; width: calc(100% - 68px); border-radius: 16px; }
-  .mapEyebrow { font-size: 10px; margin-bottom: 10px; }
-  .mapEyebrow > span { display: none; }
-  .searchHeading h1 { font-size: clamp(30px,8.5vw,39px); }
-  .searchHeading p { font-size: 12px; line-height: 1.45; }
+  .searchHeading h1 { font-size: clamp(26px,7vw,36px); }
   .searchRow { grid-template-columns: repeat(2,minmax(0,1fr)) 38px; gap: 7px; }
   .selectWrap select { font-size: 13px; padding-left: 9px; }
   .listingTabs > * { min-height: 31px; font-size: 12px; }
   .mapFooter { left: 10px; bottom: 26px; max-width: calc(100% - 76px); }
-  .localities button { min-height: 34px; padding-inline: 8px; font-size: 11px; }
   .browseLink { right: 10px; bottom: 85px; }
   .map:has(.legend) .browseLink { bottom: 118px; }
   .explore { padding-inline: 18px; padding-bottom: 44px; }
   .sectionHeader { flex-wrap: wrap; gap: 14px; padding-top: 42px; margin-bottom: 20px; }
   .sectionEyebrow { font-size: 10px; margin-bottom: 10px; }
   .sectionHeader h2 { font-size: 36px; }
-  .resultOptions { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; }
   .textLink { min-height: 37px; font-size: 12px; padding-inline: 12px; }
   .cardImage { aspect-ratio: 4 / 3; }
   .cardBody { padding: 18px; }

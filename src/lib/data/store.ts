@@ -22,6 +22,7 @@ function cellKey(p: LatLng) {
 }
 
 export interface Store {
+  source: "sample" | "published";
   city: typeof HYDERABAD;
   localities: Locality[];
   localityById: Map<string, Locality>;
@@ -79,6 +80,7 @@ function build(catalog?: Catalog): Store {
   });
 
   return {
+    source: catalog ? "published" : "sample",
     city: catalog?.city ?? HYDERABAD,
     localities,
     localityById: new Map(localities.map((l) => [l.id, l])),
@@ -101,21 +103,15 @@ function build(catalog?: Catalog): Store {
 }
 
 // Survives hot reload in dev so the dataset stays stable across edits.
-const g = globalThis as unknown as { __propitStoreV2?: Store };
+const g = globalThis as unknown as { __propitStoreV3?: Store };
 let live: { id: string | null; store: Store; loadedAt: number } | null = null;
 let loading: Promise<void> | null = null;
 
-const emptyCatalog: Catalog = {
-  city: HYDERABAD, localities: [], developers: [], projects: [], properties: [], pois: [],
-};
-let emptyStore: Store | undefined;
-
-function useEmptyCatalog() {
-  emptyStore ??= build(emptyCatalog);
-  live = { id: null, store: emptyStore, loadedAt: Date.now() };
+function sampleStore(): Store {
+  return g.__propitStoreV3 ??= build();
 }
 
-/** Await at request boundaries. A confirmed absence of published inventory is a valid empty state. */
+/** Serve samples only after the database confirms no catalog has been published. */
 export async function prepareStore(): Promise<void> {
   if (!isProductionDeployment()) return;
   if (!loading) {
@@ -125,7 +121,7 @@ export async function prepareStore(): Promise<void> {
         .select("id").eq("city_slug", "hyderabad").eq("published", true).maybeSingle();
       if (versionError) throw new Error("The published property catalog is unavailable.");
       if (!active) {
-        useEmptyCatalog();
+        live = { id: null, store: sampleStore(), loadedAt: Date.now() };
         return;
       }
       const current = live;
@@ -137,7 +133,7 @@ export async function prepareStore(): Promise<void> {
         .select("id,payload").eq("city_slug", "hyderabad").eq("published", true).maybeSingle();
       if (error) throw new Error("The published property catalog is unavailable.");
       if (!data) {
-        useEmptyCatalog();
+        live = { id: null, store: sampleStore(), loadedAt: Date.now() };
         return;
       }
       const catalog = catalogSchema.parse(data.payload);
@@ -152,8 +148,7 @@ export function getStore(): Store {
     if (!live || Date.now() - live.loadedAt > 300_000) throw new Error("Property catalog temporarily unavailable.");
     return live.store;
   }
-  if (!g.__propitStoreV2) g.__propitStoreV2 = build();
-  return g.__propitStoreV2;
+  return sampleStore();
 }
 
 /** Cells intersecting a bounds box — the index scan. */

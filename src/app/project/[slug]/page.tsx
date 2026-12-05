@@ -1,5 +1,4 @@
-import { prepareStore } from "@/lib/data/store";
-import { isProductionDeployment } from "@/lib/deployment";
+import { getStore, prepareStore } from "@/lib/data/store";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -61,6 +60,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = `${project.name} in ${locality?.name ?? "Hyderabad"} · ${projectStatusLabel(project.status)} · ${project.priceMin > 0 ? "From " + formatPrice(project.priceMin) : "Pricing not yet provided"}.`;
   return {
     title, description,
+    ...(getStore().source === "sample" ? { robots: { index: false, follow: true } } : {}),
     openGraph: { title, description, images: project.heroImage ? [project.heroImage] : [] },
     alternates: { canonical: `/project/${slug}` },
   };
@@ -71,6 +71,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const project = getProjectBySlug(slug);
   if (!project) notFound();
+  const sample = getStore().source === "sample";
 
   const profile = project.profile ?? {};
   const hotTopic = publishedCommunityUpdates(profile.communityUpdates)[0];
@@ -147,12 +148,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         {locality && <><Link href={`/locality/${locality.slug}`} className="shrink-0 hover:text-accent">{locality.name}</Link><ChevronRight size={14} className="shrink-0" /></>}
         <span className="truncate font-medium text-ink">{project.name}</span>
       </nav>
-      <DetailActions kind="project" id={project.id} slug={project.slug} title={project.name} />
+      <DetailActions kind="project" id={project.id} slug={project.slug} title={project.name} sample={sample} />
       </div>
 
       <div className="grid items-start gap-7 lg:grid-cols-2 lg:gap-9">
         <section id="media" className="min-w-0 scroll-mt-28 md:scroll-mt-20" aria-label="Project photographs">
-          <ProjectGallery key={project.id} name={project.name} images={[project.heroImage, ...project.gallery].filter(Boolean)} videoUrl={profile.videoUrl} preview={!isProductionDeployment()} />
+          <ProjectGallery key={project.id} name={project.name} images={[project.heroImage, ...project.gallery].filter(Boolean)} videoUrl={profile.videoUrl} preview={sample} />
         </section>
         <header className="min-w-0 lg:py-1">
           <div className="flex flex-wrap items-center gap-2"><Tag>{projectStatusLabel(project.status)}</Tag>{profile.type && <Tag>{profile.type}</Tag>}{profile.category && <Tag>{profile.category}</Tag>}</div>

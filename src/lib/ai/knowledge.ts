@@ -1,15 +1,14 @@
 import "server-only";
-import { isProductionDeployment } from "@/lib/deployment";
 import { getStore } from "@/lib/data/store";
 import { AMENITIES } from "@/lib/data/developers";
 import { localityIntelligence, nearbyPlaces } from "@/lib/data/repository";
 import { formatArea, formatDistance, formatMinutes, formatPrice, formatPriceSqft, formatRent, projectStatusLabel } from "@/lib/format";
 import type { Locality, PoiCategory, Project, Property } from "@/types";
 import type { ToolContext } from "./tools";
-import { OFFICIAL_SOURCES, SHOWCASE_NOTE, type AssistantSource } from "./sources";
+import { catalogNote, OFFICIAL_SOURCES, type AssistantSource } from "./sources";
 
 export type GroundedAnswer = { text: string; sources: AssistantSource[] };
-export const showcaseSource = (label: string, href: string): AssistantSource => ({ label, href, kind: isProductionDeployment() ? "catalog" : "showcase" });
+export const showcaseSource = (label: string, href: string): AssistantSource => ({ label, href, kind: getStore().source === "sample" ? "showcase" : "catalog" });
 export const listedPrice = (p: Property) => p.listingType === "buy"
   ? formatPrice(p.price) : p.rentMonthly == null ? "Rent on request" : formatRent(p.rentMonthly);
 export const amenityName = (slug: string) => AMENITIES.find((entry) => entry.slug === slug)?.name ?? slug;
@@ -42,7 +41,7 @@ export function projectRecord(project: Project) {
   return {
     name: project.name, slug: project.slug,
     source: showcaseSource(project.name, `/project/${project.slug}`),
-    dataNote: SHOWCASE_NOTE,
+    dataNote: catalogNote(),
     builder: developer?.name, locality: locality?.name, summary: project.description,
     status: projectStatusLabel(project.status), listedPossession: project.possessionDate,
     priceRange: project.priceMin > 0 ? [project.priceMin, project.priceMax] : null, configurations: project.configurations,
@@ -63,7 +62,7 @@ export function listingRecord(property: Property) {
   return {
     id: property.id, title: property.title, slug: property.slug,
     source: showcaseSource(property.title, `/property/${property.slug}`),
-    dataNote: SHOWCASE_NOTE, address: property.address, project: project?.name, projectSlug: project?.slug,
+    dataNote: catalogNote(), address: property.address, project: project?.name, projectSlug: project?.slug,
     listingType: property.listingType, type: property.propertyType, price: listedPrice(property),
     salePrice: property.listingType === "buy" ? property.price : null, monthlyRent: property.rentMonthly,
     maintenanceMonthly: property.maintenanceMonthly, deposit: property.deposit,
@@ -110,7 +109,7 @@ export function compareLocalities(localities: Locality[]): GroundedAnswer {
       ...lines, ...(stats.length === 1 ? ["", stats[0].locality.summary,
         `Modelled yield ${stats[0].stats.rentalYieldPct}% · Modelled annual price change ${stats[0].stats.momentumPct}%`,
       ] : []),
-      "", SHOWCASE_NOTE].join("\n"),
+      "", catalogNote()].join("\n"),
     sources: stats.map(({ locality }) => showcaseSource(locality.name, `/locality/${locality.slug}`)),
   };
 }
@@ -128,7 +127,7 @@ export function compareListings(properties: Property[]): GroundedAnswer {
   const shared = properties[0]?.amenities.filter((amenity) => properties.every((p) => p.amenities.includes(amenity))) ?? [];
   if (shared.length) lines.push(`· **Shared listed amenities** · ${shared.map(amenityName).join(", ")}`);
   return {
-    text: ["**Selected properties**", ...lines, "", SHOWCASE_NOTE].join("\n"),
+    text: ["**Selected properties**", ...lines, "", catalogNote()].join("\n"),
     sources: properties.map((p) => showcaseSource(p.title, `/property/${p.slug}`)),
   };
 }
@@ -178,7 +177,7 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
         "**" + area.name + " projects**",
         results.length ? results.length + " matching developments in the property catalog." : "The property catalog has no matching developments here.",
         ...sample.map((entry) => `· **${entry.name}** · ${projectStatusLabel(entry.status)} · ${entry.priceMin > 0 ? `From ${formatPrice(entry.priceMin)}` : "Pricing unavailable"}`),
-        SHOWCASE_NOTE,
+        catalogNote(),
       ].join("\n"),
       sources: sample.map((entry) => showcaseSource(entry.name, "/project/" + entry.slug)),
     };
@@ -188,7 +187,7 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
     return {
       text: ["**Hyderabad project comparison**", ...projects.map((entry) =>
         `· **${entry.name}** · ${entry.locality ?? "Hyderabad"} · ${entry.builder ?? "Builder unavailable"} · ${entry.priceRange ? `From ${formatPrice(entry.priceRange[0])}` : "Pricing unavailable"} · ${entry.status} · ${entry.listedPossession || "Possession date unavailable"}`
-      ), "", SHOWCASE_NOTE].join("\n"),
+      ), "", catalogNote()].join("\n"),
       sources: projects.map((entry) => entry.source),
     };
   }
@@ -217,7 +216,7 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
         `· **Scale** · ${[facts.towers && `${facts.towers} towers`, facts.units && `${facts.units} units`, facts.landAcres && `${facts.landAcres} acres`].filter(Boolean).join(" · ") || "Unavailable"}`,
         `· **Linked listings** · ${facts.linkedSales} for sale · ${facts.linkedRentals} for rent`);
     }
-    return { text: [...lines, "", SHOWCASE_NOTE].join("\n"), sources: [facts.source] };
+    return { text: [...lines, "", catalogNote()].join("\n"), sources: [facts.source] };
   }
   const locality = namedArea;
   if (locality && !searches && nearby && !ctx.propertyId && !/\bmy (?:office|school)\b/i.test(question)) {
@@ -233,7 +232,7 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
         "**Hyderabad catalog coverage**",
         store.localities.length + " localities · " + store.projects.length + " projects · " + buy + " sale listings · " + (store.properties.length - buy) + " rentals.",
         "Ask for two localities to compare asking prices and rents, or name a project to see what information is on file.",
-        SHOWCASE_NOTE,
+        catalogNote(),
       ].join("\n"),
       sources: [showcaseSource("Hyderabad localities", "/localities"), showcaseSource("Project catalog", "/projects")],
     };

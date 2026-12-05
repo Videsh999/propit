@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ] as const
   ).map((e) => ({ ...e, lastModified: now }));
 
+  if (store.source === "sample") return statics;
   return [
     ...statics,
     ...allDevelopers().map(developer => ({ url: `${BASE}/developer/${developer.slug}`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.6 })),
