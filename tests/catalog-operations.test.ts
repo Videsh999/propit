@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { catalogSchema as publicCatalogSchema } from "../src/lib/data/catalog-schema";
+import { generate } from "../src/lib/data/generate";
+import { HYDERABAD } from "../src/lib/data/localities";
+import { DEVELOPERS } from "../src/lib/data/developers";
+import { propertyWorkspaceSchema, type PropertyOperation } from "../src/lib/operations/property-schema";
 import { inventorySchema } from "../src/lib/operations/inventory-schema";
 import { catalogSchema, parseCatalogForm, type CatalogKind, type CatalogOperation } from "../src/lib/operations/catalog-schema";
 
@@ -146,7 +151,68 @@ test("catalogue records require MFA, independent review and current revisions", 
     await db.query("update propit_ops.organization_members set suspended_at = now() where organization_id = $1", [org]);
     await session(actor.developer);
     await assert.rejects(db.query("select public.developer_portal($1,0)", [org]), { code: "42501" });
+    await db.exec("reset role");
+    const generated = generate();
+    const baseProject = { ...generated.projects[0], name: "Demonstration Project" };
+    const baseDeveloper = { ...DEVELOPERS.find(item=>item.id===baseProject.developerId)!, name: "Demo Builder Revised" };
+    const baseline = publicCatalogSchema.parse({
+      city:HYDERABAD, localities:generated.localities, projects:[baseProject], developers:[baseDeveloper], properties:[], pois:[],
+    });
+    await db.query("insert into public.catalog_snapshots(city_slug,payload,source_name,published) values('hyderabad',$1,'Synthetic test only',true)",[JSON.stringify(baseline)]);
+    const draft = {projectId:project,unitId:unit.id,title:"Demonstration Listing",address:"Example street",
+      latitude:baseProject.location.lat,longitude:baseProject.location.lng,price:18500000,area:1350.75,bedrooms:3,bathrooms:2,
+      listingType:"buy",propertyType:"apartment",possession:"ready",availableOn:"2026-12-01",
+      imageUrl:"https://example.com/example.jpg",description:"Synthetic fixture",amenities:["Pool"],sourceReference:"PRIVATE test provenance"};
+    async function property(op: PropertyOperation,id: string|null,rev: number|null,fields?:object) {
+      return (await db.query<{id:string}>("select public.admin_property_write($1,$2,$3,$4) as id",
+        [op,id,rev,fields ? JSON.stringify(fields) : null])).rows[0].id;
+    }
+    async function publicSnapshot() {
+      const row=(await db.query<{id:string,payload:unknown}>("select id,payload from public.catalog_snapshots where published")).rows[0];
+      return {id:row.id, payload:publicCatalogSchema.parse(row.payload)};
+    }
+    await session(actor.customer);
+    await assert.rejects(property("create",null,null,draft),{code:"42501"});
+    await session(actor.manager,"aal1");
+    await assert.rejects(property("create",null,null,draft),{code:"42501"});
+    await session(actor.manager);
+    const initial=await publicSnapshot();
+    const propertyId=await property("create",null,null,draft);
+    const staffRecord=await db.query<{data:unknown}>("select public.admin_property_workspace($1,0) as data",[propertyId]);
+    assert.equal(propertyWorkspaceSchema.parse(staffRecord.rows[0].data).records[0].title,draft.title);
+    await property("submit",propertyId,1);
+    await assert.rejects(property("publish",propertyId,2),{code:"42501"});
+    assert.equal((await publicSnapshot()).id,initial.id);
+    await session(actor.reviewer);
+    await assert.rejects(property("approve",propertyId,2),{code:"P0004"});
+    await property("review",propertyId,2);
+    await property("approve",propertyId,3);
+    await assert.rejects(property("publish",propertyId,4),{code:"42501"});
     await session(actor.super);
+    await property("publish",propertyId,4);
+    const first=await publicSnapshot();
+    assert.notEqual(first.id,initial.id);
+    assert.equal(first.payload.properties[0].price,18500000);
+    assert.equal(first.payload.properties[0].projectId,baseProject.id);
+    assert.doesNotMatch(JSON.stringify(first.payload),/PRIVATE test provenance|source_reference|submitted_by/);
+    await session(actor.operator);
+    await property("edit",propertyId,5,{...draft,price:19000000});
+    assert.equal((await publicSnapshot()).payload.properties[0].price,18500000);
+    await property("submit",propertyId,6);
+    await assert.rejects(property("review",propertyId,7),{code:"42501"});
+    await session(actor.reviewer);
+    await property("review",propertyId,7);
+    await property("approve",propertyId,8);
+    await session(actor.super);
+    await property("publish",propertyId,9);
+    const revised=await publicSnapshot();
+    assert.equal(revised.payload.properties[0].price,19000000);
+    assert.equal(revised.payload.properties[0].id,first.payload.properties[0].id);
+    await property("archive",propertyId,10);
+    assert.equal((await publicSnapshot()).payload.properties.length,0);
+    await property("restore",propertyId,11);
+    assert.equal((await publicSnapshot()).payload.properties.length,0);
+
     await assert.rejects(write("developer", "archive", developer, 6), { code: "23503" });
     await write("project", "archive", project, 3);
     await write("developer", "archive", developer, 6);

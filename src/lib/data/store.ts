@@ -95,19 +95,28 @@ function build(catalog?: Catalog): Store {
 
 // Survives hot reload in dev so the dataset stays stable across edits.
 const g = globalThis as unknown as { __propitStoreV2?: Store };
-let live: { store: Store; loadedAt: number } | null = null;
+let live: { id: string; store: Store; loadedAt: number } | null = null;
 let loading: Promise<void> | null = null;
 
 /** Await at request boundaries. Only an atomically validated, published snapshot is served. */
 export async function prepareStore(): Promise<void> {
   if (!isProductionDeployment()) return;
-  if (live && Date.now() - live.loadedAt < 60_000) return;
   if (!loading) {
     loading = (async () => {
-      const { data, error } = await publicDatabase().from("catalog_snapshots").select("payload").eq("city_slug", "hyderabad").eq("published", true).single();
+      const database = publicDatabase();
+      const { data: active, error: versionError } = await database.from("catalog_snapshots")
+        .select("id").eq("city_slug", "hyderabad").eq("published", true).single();
+      if (versionError || !active) throw new Error("The published property catalog is unavailable.");
+      const current = live;
+      if (current && current.id === active.id) {
+        current.loadedAt = Date.now();
+        return;
+      }
+      const { data, error } = await database.from("catalog_snapshots")
+        .select("id,payload").eq("city_slug", "hyderabad").eq("published", true).single();
       if (error || !data) throw new Error("The published property catalog is unavailable.");
       const catalog = catalogSchema.parse(data.payload);
-      live = { store: build(catalog), loadedAt: Date.now() };
+      live = { id: data.id, store: build(catalog), loadedAt: Date.now() };
     })().finally(() => { loading = null; });
   }
   await loading;

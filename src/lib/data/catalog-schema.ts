@@ -53,7 +53,7 @@ export const catalogSchema = z.object({
     facing: text, furnishing: z.enum(["unfurnished", "semi_furnished", "fully_furnished"]), ageYears: amount, possession: possessionSchema, availabilityDate: text,
     amenities: strings, images: z.array(z.object({ url, roomTag: text })).min(1).max(100), description: text,
     isVerified: z.boolean(), reraNumber: text.nullable(), dataQuality: quality, viewCount: count, createdAt: z.string().datetime(),
-  })).min(1).max(20_000),
+  })).max(20_000),
   pois: z.array(z.object({ id, cityId: id, name: text, category: poiCategorySchema, subcategory: text, location: latLngSchema, rating: z.number().min(0).max(5).nullable(), verified: z.boolean() })).max(20_000),
 }).superRefine((data, ctx) => {
   for (const key of ["localities", "developers", "projects", "properties", "pois"] as const) {

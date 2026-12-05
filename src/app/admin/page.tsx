@@ -72,6 +72,7 @@ function Shell({ staff, active, children }: {
         </div>
         <nav aria-label="Staff workspace">
           {staff.permissions.includes("catalog.read") && <>
+            <Link href="/admin/properties">Properties</Link>
             <Link href="/admin?view=developers" aria-current={active === "developers" ? "page" : undefined}>
               <Users aria-hidden="true" size={18} />Developers
             </Link>

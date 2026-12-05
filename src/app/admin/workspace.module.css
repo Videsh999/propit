@@ -1,4 +1,4 @@
-.shell, .gate {
+.shell, .gate, .propertyWorkspace {
   --ops-canvas: var(--paper);
   --ops-surface: var(--paper-raised);
   --ops-text: var(--ink);
@@ -13,7 +13,7 @@
   min-height: 100svh;
 }
 
-.shell :focus-visible, .gate :focus-visible { outline: 2px solid var(--ops-forest); outline-offset: 3px; }
+.shell :focus-visible, .gate :focus-visible, .propertyWorkspace :focus-visible { outline: 2px solid var(--ops-forest); outline-offset: 3px; }
 .shell { display: grid; grid-template-columns: minmax(224px, 260px) minmax(0, 1fr); }
 .sidebar { display: flex; flex-direction: column; gap: 32px; padding: 32px 24px; background: var(--ops-surface); border-inline-end: 1px solid var(--ops-border); }
 .brand { display: flex; align-items: center; gap: 12px; }
