@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Manrope } from "next/font/google";
 import { Suspense } from "react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import "./globals.css";
@@ -15,18 +14,6 @@ import { AssistantRail } from "@/components/ai/assistant-rail";
 import { isDemoDeployment, isProductionDeployment, supabaseConfig } from "@/lib/deployment";
 
 export const dynamic = "force-dynamic";
-
-// Self-hosted, with fallback metrics supplied by next/font to limit layout shift.
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-const display = Manrope({
-  subsets: ["latin"],
-  variable: "--font-manrope",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: SITE_URL,
@@ -64,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const demo = isDemoDeployment();
   const production = isProductionDeployment();
   return (
-    <html style={!production ? { "--nav-h": "104px" } as CSSProperties : undefined} lang="en" className={`${dmSans.variable} ${display.variable}`} suppressHydrationWarning>
+    <html style={!production ? { "--nav-h": "104px" } as CSSProperties : undefined} lang="en" suppressHydrationWarning>
       <body>
         <NuqsAdapter>
           <Providers authConfigured={!demo && !!supabaseConfig()} production={production} demo={demo}>

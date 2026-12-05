@@ -118,7 +118,7 @@ export function PropertyDetail({
             >
               <Img
                 src={property.images[gallery]?.url ?? ""}
-                alt={`${property.title} — ${property.images[gallery]?.roomTag ?? "photo"}`}
+                alt={property.images[gallery]?.alt || property.images[gallery]?.caption || `${property.title} — ${property.images[gallery]?.roomTag ?? "photo"}`}
                 seed={property.id + gallery}
                 className="aspect-[16/10] w-full"
                 priority
@@ -127,7 +127,7 @@ export function PropertyDetail({
             </motion.div>
             {imageCount > 1 && <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 rounded-b-[var(--r-lg)] bg-gradient-to-t from-black/80 to-transparent p-2.5 pt-8 text-white sm:p-4 sm:pt-9">
               <p aria-live={playing ? "off" : "polite"} className="truncate text-xs font-medium">
-                {property.images[gallery]?.roomTag} · {gallery + 1} / {imageCount}
+                {property.images[gallery]?.caption || property.images[gallery]?.roomTag} · {gallery + 1} / {imageCount}
               </p>
               <div className="flex shrink-0 gap-1">
                 {!reduceMotion && <button type="button" aria-label={playing ? "Pause photo slideshow" : "Play photo slideshow"}
@@ -149,9 +149,9 @@ export function PropertyDetail({
                     "overflow-hidden rounded-[var(--r-md)] transition-all duration-[160ms]",
                     gallery === i ? "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--paper)]" : "opacity-80 hover:opacity-100",
                   )}
-                  aria-label={`View ${img.roomTag}`}
+                  aria-label={`View ${img.caption || img.roomTag}`}
                 >
-                  <Img src={img.url} alt={img.roomTag} seed={property.id + i} className="aspect-[4/3] w-full" sizes="200px" />
+                  <Img src={img.url} alt={img.alt || img.caption || `${property.title} — ${img.roomTag}`} seed={property.id + i} className="aspect-[4/3] w-full" sizes="200px" />
                 </button>
               ))}
             </div>

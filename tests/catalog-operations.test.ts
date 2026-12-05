@@ -37,6 +37,11 @@ test("catalogue records require MFA, independent review and current revisions", 
       create role authenticated;
       create role service_role bypassrls;
       create schema auth;
+      create schema storage;
+      create table storage.buckets (
+        id text primary key, name text not null, public boolean not null default false,
+        file_size_limit bigint, allowed_mime_types text[]
+      );
       create table auth.users(id uuid primary key);
       create function auth.jwt() returns jsonb language sql stable
       as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
@@ -196,6 +201,30 @@ test("catalogue records require MFA, independent review and current revisions", 
     assert.equal(first.payload.properties[0].projectId,baseProject.id);
     assert.doesNotMatch(JSON.stringify(first.payload),/PRIVATE test provenance|source_reference|submitted_by/);
     await session(actor.operator);
+    const uploadSession=(await db.query<{value:{id:string}}>(
+      "select public.admin_media_upload_start($1::jsonb) as value",
+      [JSON.stringify({category:"property_photo",classification:"photograph",targetType:"property",targetId:propertyId,
+        role:"cover",order:0,filename:"approved-home.png",mimeType:"image/png",size:4,caption:"Balcony view",
+        altText:"Balcony facing the garden",sourceReference:"Owner supplied",usageRights:"Permission recorded"})],
+    )).rows[0].value;
+    const variantPath=`variants/${uploadSession.id}/gallery.webp`;
+    await db.exec("set role service_role");
+    const completed=(await db.query<{id:string}>(
+      "select public.admin_media_upload_complete($1,$2,$3::jsonb) as id",
+      [uploadSession.id,actor.operator,JSON.stringify({mimeType:"image/png",byteSize:4,checksum:"a".repeat(64),width:2,height:2,
+        variants:[{role:"gallery",bucket:"propit-media-incoming",path:variantPath,mimeType:"image/webp",width:2,height:2,byteSize:4,checksum:"b".repeat(64)}]})],
+    )).rows[0].id;
+    await session(actor.reviewer);
+    await db.query("select public.admin_media_review($1,'approve',1,'')",[completed]);
+    await session(actor.operator);
+    const prepared=(await db.query<{value:{version:number}}>("select public.admin_media_publish_prepare($1) as value",[completed])).rows[0].value;
+    const publicPath=`media/${completed}/v${prepared.version}/gallery.webp`;
+    await db.exec("set role service_role");
+    await db.query("select public.admin_media_publish_complete($1,$2,$3::jsonb)",[
+      completed,actor.operator,JSON.stringify([{role:"gallery",path:publicPath,url:`https://storage.example/${publicPath}`,mimeType:"image/webp"}]),
+    ]);
+    await session(actor.operator);
+    assert.equal((await publicSnapshot()).id,first.id,"publishing media alone cannot bypass property revision review");
     await property("edit",propertyId,5,{...draft,price:19000000});
     assert.equal((await publicSnapshot()).payload.properties[0].price,18500000);
     await property("submit",propertyId,6);
@@ -208,6 +237,8 @@ test("catalogue records require MFA, independent review and current revisions", 
     const revised=await publicSnapshot();
     assert.equal(revised.payload.properties[0].price,19000000);
     assert.equal(revised.payload.properties[0].id,first.payload.properties[0].id);
+    assert.equal(revised.payload.properties[0].images[0].url,`https://storage.example/${publicPath}`);
+    assert.equal(revised.payload.properties[0].images[0].alt,"Balcony facing the garden");
     await property("archive",propertyId,10);
     assert.equal((await publicSnapshot()).payload.properties.length,0);
     await property("restore",propertyId,11);

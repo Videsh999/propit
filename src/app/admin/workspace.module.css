@@ -29,7 +29,7 @@
 .content { width: 100%; max-width: 1280px; padding: 32px 40px 56px; margin-inline: auto; }
 .header { margin-bottom: 24px; }
 .header p, .panelHeading p, .queueItem p, .form p, .gateCard p, .empty p { font-size: 14px; color: var(--ops-muted); margin-block: 4px; }
-.header h1, .gateCard h1 { margin-top: 8px; font-family: var(--font-manrope), sans-serif; font-weight: 700; font-size: clamp(28px, 4vw, 44px); line-height: 1.14; letter-spacing: -.045em; }
+.header h1, .gateCard h1 { margin-top: 8px; font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 4vw, 44px); line-height: 1.14; letter-spacing: -.045em; }
 .metrics, .sourceStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 24px; }
 .metrics a, .sourceStats > div { display: grid; gap: 4px; border: 1px solid var(--ops-border); border-radius: 8px; padding: 16px; background: var(--ops-surface); overflow-wrap: anywhere; }
 .metrics a[aria-current="page"], .metrics a:hover { border-color: var(--ops-forest); background: var(--ops-selected); }

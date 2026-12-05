@@ -91,6 +91,7 @@ export interface Developer {
   reraRegistered: boolean;
   about: string;
   logoMark: string;
+  logoUrl?: string;
 }
 
 export type ProjectSpecification =
@@ -165,6 +166,13 @@ export interface Project {
 export interface PropertyImage {
   url: string;
   roomTag: string;
+  caption?: string;
+  alt?: string;
+  width?: number;
+  height?: number;
+  classification?: "photograph" | "developer_render" | "conceptual_illustration";
+  assetId?: string;
+  version?: number;
 }
 
 export interface Property {

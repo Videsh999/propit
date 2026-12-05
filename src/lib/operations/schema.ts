@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const permissions = ["listings.read", "listings.review", "sources.read", "audit.read",
-  "catalog.read", "catalog.write", "catalog.review", "catalog.publish"] as const;
+  "catalog.read", "catalog.write", "catalog.review", "catalog.publish",
+  "media.read", "media.write", "media.review", "media.publish", "documents.read"] as const;
 export const roles = ["operations_administrator", "property_manager", "data_analyst",
   "verification_officer", "super_administrator"] as const;
 export const accessSchema = z.object({

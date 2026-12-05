@@ -35,8 +35,8 @@ body:has([data-staff-workspace]) .site-chrome { display: none; }
   --shadow-e2: var(--e2);
   --shadow-e3: var(--e3);
 
-  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Avenir Next", Avenir, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Avenir Next", Avenir, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 
   --text-2xs: 11px;
   --text-xs: 12px;
