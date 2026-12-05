@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Bath, BedDouble, Car, Heart } from "lucide-react";
+import { Bath, BedDouble, Car, Heart, MapPin } from "lucide-react";
 import { CompareToggle } from "@/components/compare/compare-toggle";
+import { useCustomer } from "@/components/auth/auth-provider";
 import { Img } from "@/components/ui/img";
 import { QualityBadge } from "@/components/ui/badge";
+import { IconButton } from "@/components/ui/button";
 import { useDiscovery } from "@/store/discovery";
-import { formatArea, formatPrice, formatPriceSqft, formatRent, propertyTypeLabel } from "@/lib/format";
+import { formatArea, formatPrice, formatPriceSqft, formatRent, possessionLabel, propertyTypeLabel } from "@/lib/format";
 import { fitLabel } from "@/lib/scoring/fit";
 import type { ScoredProperty } from "@/types";
 import { cn } from "@/lib/utils";
@@ -14,19 +16,29 @@ import { cn } from "@/lib/utils";
 export function PropertyCard({
   property,
   localityName,
+  project,
   compact = false,
 }: {
   property: ScoredProperty;
   localityName?: string;
+  project?: { name: string; developerName?: string };
   compact?: boolean;
 }) {
-  const { hover, select, hoveredPropertyId, selectedPropertyId, toggleSaved, savedIds, flyTo } =
+  const { hover, select, hoveredPropertyId, selectedPropertyId, toggleSaved, savedIds, flyTo, viewMode, setViewMode } =
     useDiscovery();
   const isHovered = hoveredPropertyId === property.id;
+  const { production } = useCustomer();
   const isSelected = selectedPropertyId === property.id;
   const isSaved = savedIds.includes(property.id);
   const hasAnchors = property.fitBreakdown.length > 0;
   const fit = fitLabel(property.fitScore);
+  const projectContext = [project?.name === property.title ? undefined : project?.name, project?.developerName].filter(Boolean).join(" · ");
+
+  function showOnMap() {
+    if (viewMode === "list") setViewMode("split");
+    select(property.id, property);
+    flyTo(property.location, 15.2, -180);
+  }
 
   const priceLabel =
     property.listingType === "rent" && property.rentMonthly
@@ -37,10 +49,7 @@ export function PropertyCard({
     <article
       onMouseEnter={() => hover(property.id)}
       onMouseLeave={() => hover(null)}
-      onClick={() => {
-        select(property.id, property);
-        flyTo(property.location, 15.2, -180);
-      }}
+      onClick={showOnMap}
       className={cn(
         "group relative cursor-pointer border-b border-line px-4 py-5 transition-colors duration-[160ms]",
         isSelected ? "bg-accent-wash" : isHovered ? "bg-paper" : "bg-raised",
@@ -49,7 +58,7 @@ export function PropertyCard({
       <div className={cn("flex gap-3 sm:gap-4", compact && "sm:gap-3")}>
         <Img
           src={property.images[0]?.url ?? ""}
-          alt={property.title}
+          alt=""
           seed={property.id}
           className={cn("shrink-0 rounded-[var(--r-md)]", compact ? "h-20 w-20 sm:w-24" : "h-24 w-24 sm:h-28 sm:w-36")}
           sizes="160px"
@@ -58,7 +67,7 @@ export function PropertyCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="truncate text-[15px] font-medium leading-snug text-ink">
+              <h3 className="text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
                 <Link
                   href={`/property/${property.slug}`}
                   onClick={(e) => e.stopPropagation()}
@@ -70,6 +79,7 @@ export function PropertyCard({
               <p className="mt-0.5 truncate text-[13px] text-muted">
                 {localityName ?? property.address}
               </p>
+              {projectContext && <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{projectContext}</p>}
             </div>
             {hasAnchors && (
               <span
@@ -96,28 +106,33 @@ export function PropertyCard({
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
             {property.bedrooms > 0 && (
               <span className="inline-flex items-center gap-1">
-                <BedDouble size={12} strokeWidth={1.75} /> {property.bedrooms}
+                  <BedDouble size={12} aria-hidden="true" strokeWidth={1.75} /> {property.bedrooms} BHK
               </span>
             )}
             {property.bathrooms > 0 && (
               <span className="inline-flex items-center gap-1">
-                <Bath size={12} strokeWidth={1.75} /> {property.bathrooms}
+                <Bath size={12} aria-hidden="true" strokeWidth={1.75} /> <span className="sr-only">Bathrooms </span>{property.bathrooms}
               </span>
             )}
             {property.parking > 0 && (
               <span className="inline-flex items-center gap-1">
-                <Car size={12} strokeWidth={1.75} /> {property.parking}
+                <Car size={12} aria-hidden="true" strokeWidth={1.75} /> <span className="sr-only">Parking spaces </span>{property.parking}
               </span>
             )}
             <span className="tnum">{formatArea(property.builtupAreaSqft)}</span>
             <span className="text-faint">{propertyTypeLabel(property.propertyType)}</span>
           </div>
 
-          <div className="mt-2.5 flex items-center gap-2">
-            <QualityBadge quality={property.dataQuality} />
-            <div className="ml-auto flex items-center gap-1 ">
-              <CompareToggle id={property.id} compact />
-              <button
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {production && <QualityBadge quality={property.dataQuality} />}
+            <span className="text-xs text-muted">{possessionLabel(property.possession)}</span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+              <IconButton variant="quiet" aria-label="Show this home on the map" title="Show on map" onClick={event => { event.stopPropagation(); showOnMap(); }}>
+                <MapPin size={16} aria-hidden="true" />
+              </IconButton>
+              <CompareToggle id={property.id} compact className="size-11 px-0" />
+              <IconButton
                 onClick={(e) => {
                   e.stopPropagation();
                   toggleSaved(property.id);
@@ -125,15 +140,14 @@ export function PropertyCard({
                 aria-label={isSaved ? "Remove from saved" : "Save this home"}
                 aria-pressed={isSaved}
                 className={cn(
-                  "grid h-7 w-7 place-items-center rounded-[var(--r-sm)] border transition-colors",
+                  "rounded-[var(--r-sm)]",
                   isSaved
                     ? "border-[var(--accent-line)] bg-[var(--accent-wash)] text-accent"
                     : "border-line bg-raised text-faint hover:text-ink",
                 )}
               >
-                <Heart size={13} strokeWidth={1.75} fill={isSaved ? "currentColor" : "none"} />
-              </button>
-            </div>
+                <Heart size={15} aria-hidden="true" strokeWidth={1.75} fill={isSaved ? "currentColor" : "none"} />
+              </IconButton>
           </div>
 
           {hasAnchors && (

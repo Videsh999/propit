@@ -13,6 +13,7 @@ import { readWorkspace, staffSession } from "@/lib/operations/server";
 import { ReviewForm } from "./review-form";
 import { StaffMfa } from "./staff-mfa";
 import styles from "./workspace.module.css";
+import { StatusBadge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Command Center", robots: { index: false, follow: false } };
@@ -197,7 +198,7 @@ export default async function AdminPage({ searchParams }: {
             <tbody>{result.data.items.slice(0, PAGE_SIZE).map(event => <tr key={event.id}>
               <td><time dateTime={event.created_at}>{dateFormat.format(new Date(event.created_at))}</time></td>
               <td><code>{event.listing_id}</code></td>
-              <td>{statusName[event.from_status]} → {statusName[event.to_status]}</td>
+              <td><StatusBadge tone={event.to_status === "approved" ? "success" : "danger"}>{statusName[event.to_status]}</StatusBadge></td>
               <td>{reasonLabels[event.reason]}</td>
               <td><code>{event.actor_id}</code></td>
             </tr>)}</tbody>

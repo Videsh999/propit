@@ -22,12 +22,14 @@ export default async function SearchPage() {
   }));
   const store = getStore();
   const pois = store.pois;
+  const developerNames = new Map(store.developers.map(developer => [developer.id, developer.name]));
   // Projects are their own layer on the map — a development is a place you
   // visit, not a unit you buy.
   const projects = store.projects.map((p) => ({
     id: p.id,
     slug: p.slug,
     name: p.name,
+    developerName: developerNames.get(p.developerId),
     localityId: p.localityId,
     lat: p.location.lat,
     lng: p.location.lng,

@@ -1,5 +1,7 @@
 # Design system
 
+See the [Phase 1 design system](../DESIGN_SYSTEM.md) for current components and tokens. This file records the initial architecture proposal.
+
 PropIT combines editorial property discovery with quieter operational workspaces. Keep DM Sans for controls and body, Manrope for compact sections and an editorial serif for major display headings. Preserve existing public routes while introducing the new palette in the staff shell.
 
 | Token | Light | Dark |

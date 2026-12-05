@@ -52,8 +52,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF8F4" },
-    { media: "(prefers-color-scheme: dark)", color: "#28231E" },
+    { media: "(prefers-color-scheme: light)", color: "#F8F7F3" },
+    { media: "(prefers-color-scheme: dark)", color: "#111815" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -62,11 +62,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const demo = isDemoDeployment();
+  const production = isProductionDeployment();
   return (
-    <html style={demo ? { "--nav-h": "104px" } as CSSProperties : undefined} lang="en" className={`${dmSans.variable} ${display.variable}`} suppressHydrationWarning>
+    <html style={!production ? { "--nav-h": "104px" } as CSSProperties : undefined} lang="en" className={`${dmSans.variable} ${display.variable}`} suppressHydrationWarning>
       <body>
         <NuqsAdapter>
-          <Providers authConfigured={!demo && !!supabaseConfig()} production={isProductionDeployment()} demo={demo}>
+          <Providers authConfigured={!demo && !!supabaseConfig()} production={production} demo={demo}>
             <ScrollRestoration />
             <div className="site-chrome">
               <Suspense fallback={<div className="h-[var(--nav-h)] border-b border-line" />}>

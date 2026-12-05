@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useMemo, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Bath, BedDouble, ChevronDown, Grid2X2, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
+import { Bath, BedDouble, ChevronDown, Grid2X2, Heart, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { AnchorsPanel } from "@/components/anchors/anchors-panel";
 import { FilterBar } from "@/components/filters/filter-bar";
@@ -15,6 +15,9 @@ import { PropertyPreview } from "@/components/property/property-preview";
 import { SearchInput } from "@/components/search/search-input";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { Img } from "@/components/ui/img";
+import { useCustomer } from "@/components/auth/auth-provider";
+import { QualityBadge } from "@/components/ui/badge";
+import { IconButton } from "@/components/ui/button";
 import { activeFilterCount } from "@/lib/data/filters";
 import { formatArea, formatCount, formatPrice, formatRent, possessionLabel, propertyTypeLabel } from "@/lib/format";
 import { BudgetMeter } from "@/components/filters/budget-meter";
@@ -40,13 +43,15 @@ const EMPTY_POINTS: PropertiesResponse["points"] = [];
 const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "independent_house", "penthouse", "plot", "farmhouse", "commercial"];
 const SORTS = [["relevance", "Most relevant"], ["fit", "Best fit"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["area_desc", "Largest first"], ["newest", "Newest"]] as const;
 
-export function Hero({ localities, mapProjects, initialResults, prime, projects }: {
+export function Hero({ localities, mapProjects, initialResults, prime, projects, children }: {
   localities: LocalityLite[];
-  mapProjects: (MapProject & { localityId: string })[];
+  mapProjects: (MapProject & { localityId: string; developerName?: string })[];
   initialResults: PropertiesResponse;
   prime: ReactNode;
   projects: ReactNode;
+  children?: ReactNode;
 }) {
+  const projectById = useMemo(() => new Map(mapProjects.map(project => [project.id, project])), [mapProjects]);
   const {
     filters, setFilters, resetFilters, anchors, radius, polygon, useBounds, sort,
     setBounds, setUseBounds, selectedLocalitySlug, selectedPropertyId,
@@ -249,17 +254,21 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects 
             ) : results?.items.length === 0 ? (
               <div className={styles.empty}>No homes match this search. <button onClick={resetBrowsing}>Clear filters</button></div>
             ) : results?.items.map((property) => (
-              <HomeCard key={property.id} property={property} />
+              <HomeCard key={property.id} property={property} project={property.projectId ? projectById.get(property.projectId) : undefined} />
             ))}
           </div>
         </section>
         {prime}
         {projects}
+        {children}
       </div>
     </div>
   );
 }
-function HomeCard({ property }: { property: ScoredProperty }) {
+function HomeCard({ property, project }: { property: ScoredProperty; project?: { name: string; developerName?: string } }) {
+  const { production } = useCustomer();
+  const isSaved = useDiscovery(state => state.savedIds.includes(property.id));
+  const toggleSaved = useDiscovery(state => state.toggleSaved);
   const price = property.listingType === "rent" ? property.rentMonthly == null ? "Rent on request" : formatRent(property.rentMonthly) : formatPrice(property.price);
   const isPlot = property.propertyType === "plot";
   const amenities = property.amenities.map((slug) => AMENITIES.find((amenity) => amenity.slug === slug)?.name ?? slug);
@@ -271,9 +280,10 @@ function HomeCard({ property }: { property: ScoredProperty }) {
           <span className={styles.cardBadge}>{property.listingType === "buy" ? "For sale" : "For rent"}</span>
         </div>
         <div className={styles.cardBody}>
-          <strong>{price}</strong>
+          <strong className="tnum">{price}</strong>
           <h3 className={styles.cardTitle}>{property.title}</h3>
           <p className={styles.address}>{property.address}</p>
+          {project && <p className={styles.address}>{[project.name, project.developerName].filter(Boolean).join(" · ")}</p>}
           <p className={styles.cardFacts}>
             {property.bedrooms > 0 && <span><BedDouble size={14} aria-hidden="true" /> {property.bedrooms} BHK</span>}
             {property.bathrooms > 0 && <span><Bath size={14} aria-hidden="true" /> {property.bathrooms} {property.bathrooms === 1 ? "bath" : "baths"}</span>}
@@ -284,12 +294,21 @@ function HomeCard({ property }: { property: ScoredProperty }) {
             {!isPlot && <div><dt>Carpet area</dt><dd>{formatArea(property.carpetAreaSqft)}</dd></div>}
             {!isPlot && property.superBuiltupAreaSqft != null && <div><dt>Super built-up</dt><dd>{formatArea(property.superBuiltupAreaSqft)}</dd></div>}
           </dl>
-          <div className={styles.cardStatus}><span>{possessionLabel(property.possession)}</span><span>{property.facing} facing</span></div>
+          <div className={styles.cardStatus}>
+            <span>{possessionLabel(property.possession)}</span>
+            {production && <QualityBadge quality={property.dataQuality} />}
+            {property.fitBreakdown.length > 0 && <span className="tnum">Lifestyle fit {property.fitScore}/100</span>}
+          </div>
           {amenities.length > 0 && <p className={styles.cardAmenities}>{amenities.slice(0, 2).join(" · ")}{amenities.length > 2 && ` · +${amenities.length - 2} more`}</p>}
           <span className={styles.cardDetailsLink}>View property details</span>
         </div>
       </Link>
-      <CompareToggle id={property.id} compact className="absolute right-2 top-2" />
+      <div className="absolute right-2 top-2 flex gap-1.5">
+        <IconButton aria-label={isSaved ? "Remove from saved" : "Save this home"} aria-pressed={isSaved} onClick={() => toggleSaved(property.id)}>
+          <Heart size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />
+        </IconButton>
+        <CompareToggle id={property.id} compact className="size-11 px-0" />
+      </div>
     </article>
   );
 }

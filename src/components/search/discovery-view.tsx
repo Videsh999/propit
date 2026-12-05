@@ -13,6 +13,7 @@ import { FilterBar } from "@/components/filters/filter-bar";
 import { SearchInput } from "@/components/search/search-input";
 import { PropertyCardSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Feedback } from "@/components/ui/feedback";
 import { useProperties, useZone } from "@/lib/hooks/use-properties";
 import { useApplyRelaxation } from "@/lib/hooks/use-relaxation";
 import { useDiscovery } from "@/store/discovery";
@@ -42,7 +43,7 @@ export function DiscoveryView({
 }: {
   localities: LocalityLite[];
   pois: Poi[];
-  projects: { id: string; slug: string; name: string; localityId: string; lat: number; lng: number; priceMin: number }[];
+  projects: { id: string; slug: string; name: string; localityId: string; lat: number; lng: number; priceMin: number; developerName?: string }[];
 }) {
   const {
     setBounds, viewMode, anchors, filters, select,
@@ -66,6 +67,7 @@ export function DiscoveryView({
     () => new Map(localities.map((l) => [`loc_${l.slug}`, l.name])),
     [localities],
   );
+  const projectById = useMemo(() => new Map(projects.map(project => [project.id, project])), [projects]);
 
   const drifted = useBoundsDrift();
   const preview = useSelectedProperty(isPlaceholderData ? undefined : data?.items);
@@ -146,20 +148,18 @@ export function DiscoveryView({
       {isLoading && Array.from({ length: 5 }).map((_, i) => <PropertyCardSkeleton key={i} />)}
 
       {isError && (
-        <div className="px-6 py-12 text-center">
-          <p className="text-[14px] text-ink">
-            {(error as Error)?.message ?? "Something went wrong."}
-          </p>
-          <Button variant="secondary" size="sm" className="mt-3" onClick={() => refetch()}>
-            Try again
-          </Button>
+        <div className="p-4">
+          <Feedback tone="error" title="Search results unavailable"
+            description={error instanceof Error ? error.message : "Try again in a moment."}
+            action={<Button onClick={() => refetch()}>Try again</Button>} />
         </div>
       )}
 
       {!isLoading && !isError && (data?.items.length ?? 0) === 0 && <EmptyState />}
 
       {data?.items.map((p) => (
-        <PropertyCard key={p.id} property={p} localityName={localityById.get(p.localityId)} />
+        <PropertyCard key={p.id} property={p} localityName={localityById.get(p.localityId)}
+          project={p.projectId ? projectById.get(p.projectId) : undefined} />
       ))}
 
       {!isLoading && (data?.total ?? 0) > (data?.items.length ?? 0) && (

@@ -42,8 +42,8 @@ Each numbered section from the master brief appears below. Module A through P ha
 | 28A | Executive dashboard | Partial. Actual listing-review counts and published-snapshot counts. Add definitions and period comparisons for active users, verified entities, units, verification, enquiries, leads, visits, transactions, revenue, retention, conversion, AI and infrastructure costs. |
 | 28B | User management | Planned. Add staff-authorized account search, access decisions, MFA, grant/revocation, suspension/restore and audit. |
 | 28C | Property and listing management | Partial. Seller intake, bounded review queue, decisions, reasons and audit persistence. Add full draft-to-publication and archive state machine, editing, moderation, duplicates and bulk actions. |
-| 28D | Project management | In progress. Add sourced corrections first. Then phases, towers, floors, units, configurations, amenities, plans, approvals, milestones, possession, media and previewed bulk import. |
-| 28E | Developer management | In progress. Add sourced corrections first. Then verified organization onboarding, project ownership, teams, subscription state, corrections and suspension history. |
+| 28D | Project management | Planned for Phase 1. Add source-backed corrections, phases, towers, floors, units, configurations, amenities, plans, approvals, milestones, possession, media and previewed bulk import. |
+| 28E | Developer management | Planned for Phase 1. Add source-backed corrections, verified organization onboarding, project ownership, teams, subscription state and suspension history. |
 | 28F | Verification center | Planned. Document/identity/claim cases, checklists, OCR, duplicate detection, reviewer assignment/deadlines, corrections, customer notices, scoped status and professional review. |
 | 28G | Leads and CRM | Planned. Assignment, qualification, inbox/Kanban, consent, follow-ups, timelines, visits, duplicate handling, lost reasons and conversion. |
 | 28H | Financial management | Planned. Plans/pricing, billing, invoices, refunds, failures, promotions, commissions where permitted, analytics and reconciliation with provider webhook and approval tests. |

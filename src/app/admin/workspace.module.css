@@ -1,32 +1,16 @@
 .shell, .gate {
-  --ops-canvas: #f6f5ef;
-  --ops-surface: #fffef9;
-  --ops-text: #1d2822;
-  --ops-muted: #506057;
-  --ops-forest: #24553e;
-  --ops-on-forest: #fffef9;
-  --ops-border: #dce4db;
-  --ops-control-border: #83968a;
-  --ops-selected: #e4eee7;
-  color-scheme: light;
+  --ops-canvas: var(--paper);
+  --ops-surface: var(--paper-raised);
+  --ops-text: var(--ink);
+  --ops-muted: var(--ink-muted);
+  --ops-forest: var(--accent);
+  --ops-on-forest: var(--accent-ink);
+  --ops-border: var(--line);
+  --ops-control-border: var(--line-strong);
+  --ops-selected: var(--accent-wash);
   color: var(--ops-text);
   background: var(--ops-canvas);
   min-height: 100svh;
-}
-
-@media (prefers-color-scheme: dark) {
-  .shell, .gate {
-    --ops-canvas: #141c18;
-    --ops-surface: #1d2822;
-    --ops-text: #f3f1e9;
-    --ops-muted: #abbdb2;
-    --ops-forest: #a1d0b5;
-    --ops-on-forest: #141c18;
-    --ops-border: #384a40;
-    --ops-control-border: #7e9887;
-    --ops-selected: #2b4035;
-    color-scheme: dark;
-  }
 }
 
 .shell :focus-visible, .gate :focus-visible { outline: 2px solid var(--ops-forest); outline-offset: 3px; }

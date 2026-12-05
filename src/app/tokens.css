@@ -1,0 +1,65 @@
+:root, [data-theme] {
+  color-scheme: light dark;
+
+  --paper: light-dark(#f8f7f3, #111815);
+  --paper-raised: light-dark(#ffffff, #19231e);
+  --paper-sunk: light-dark(#eeefe9, #151f1a);
+  --paper-inverse: light-dark(#143d32, #dce8df);
+  --line: light-dark(#e2e7e3, #384b41);
+  --line-strong: light-dark(#7b8980, #82988a);
+
+  --ink: light-dark(#18221d, #f4f5ef);
+  --ink-muted: light-dark(#52615a, #bdd0c4);
+  --ink-faint: light-dark(#58665e, #a9bdb0);
+  --ink-inverse: light-dark(#ffffff, #143d32);
+
+  --accent: light-dark(#143d32, #a5d6b9);
+  --accent-hover: light-dark(#235744, #bde7cc);
+  --accent-ink: light-dark(#ffffff, #13241c);
+  --accent-deep: light-dark(#102f27, #caecd6);
+  --accent-wash: light-dark(#dce8df, #293d33);
+  --accent-line: light-dark(#658472, #81ad95);
+  --focus-ring: light-dark(#34785c, #a5d6b9);
+
+  --brand-forest: var(--accent);
+  --brand-gold: light-dark(#7b5e2f, #d1b67c);
+  --data-brass: light-dark(#826432, #d1b67c);
+  --data-clay: light-dark(#8c4838, #ecad98);
+  --data-sage: light-dark(#38664e, #a5d6b9);
+  --data-slate: light-dark(#56665f, #afbeb7);
+  --champagne-wash: light-dark(#f5efe2, #312a1c);
+  --highlight: var(--brand-gold);
+  --glass: color-mix(in srgb, var(--paper-raised) 94%, transparent);
+  --glass-line: color-mix(in srgb, var(--paper-raised) 35%, var(--line));
+  --surface-sheen: none;
+
+  --success-ink: light-dark(#21543c, #b7e0c6);
+  --success-wash: light-dark(#e4f1e7, #263c30);
+  --warning-ink: light-dark(#69460f, #efd09b);
+  --warning-wash: light-dark(#f6edda, #3b2f1b);
+  --danger-ink: light-dark(#8c3029, #ffc4b9);
+  --danger-wash: light-dark(#fae8e5, #472d2b);
+  --info-ink: light-dark(#244e68, #b8d6e7);
+  --info-wash: light-dark(#e8f1f7, #253844);
+
+  --e1: 0 1px 2px #11181514;
+  --e2: 0 10px 28px -10px #11181534;
+  --e3: 0 24px 56px -20px #11181552;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-canvas: 28px;
+  --r-pill: 980px;
+  --layout-max: 1440px;
+  --layout-gutter: clamp(16px, 3vw, 40px);
+  --control-touch: 44px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-micro: 190ms;
+  --t-panel: 320ms;
+  --t-map: 700ms;
+  --nav-h: 72px;
+  --font-editorial: "Iowan Old Style", Baskerville, "Palatino Linotype", Georgia, serif;
+}
+
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }

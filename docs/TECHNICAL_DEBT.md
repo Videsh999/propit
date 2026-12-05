@@ -2,7 +2,7 @@
 
 | Priority | Finding | Next acceptance check |
 | --- | --- | --- |
-| Critical | Hosted database access is unverified and the public deployment is intentionally a demo. Provider config and approved catalogue data must be tested together. | Reconcile migrations and policies in a separate staging project and run a live-data, email, OAuth and MFA smoke test with controlled accounts. |
+| Critical | The hosted dashboard confirms existing table policy names. The public deployment is a labelled demo and provider configuration and approved catalogue data are still unverified together. | Reconcile migrations, grants and policies in separate staging and run a live-data, email, OAuth and MFA smoke test with controlled accounts. |
 | High | Sale intake and review are durable, but published stock comes from an independent snapshot. There is no full listing lifecycle spanning staff edits, approval, publication and archive. | Test each transition and failure or retry with a database transaction, permissions and a corresponding audit event. |
 | High | No organization-scoped team and inventory model exists in the applied migrations. Document and media uploads lack application-managed storage policy coverage. | Prove access isolation with two organizations and verified DB/storage journeys before enabling partner access. |
 | High | Search, map assembly, nearby places and market analytics share a large `src/lib/data/repository.ts`. Snapshot and local seed inputs have different capacity and reliability. | Profile first. Extract boundaries around independently tested search and normalized queries when they gain a second use or distinct scaling requirement. |

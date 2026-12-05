@@ -79,7 +79,7 @@
 .card { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper-raised); box-shadow: var(--e1); transition: box-shadow 220ms, transform 220ms, border-color 220ms; }
 .cardVisual { position: relative; overflow: hidden; }
 .cardImage { width: 100%; aspect-ratio: 16 / 11; transition: transform 650ms var(--ease); }
-.cardBadge { position: absolute; bottom: 15px; left: 16px; padding: 6px 10px; border-radius: 7px; background: #ffffffed; color: var(--accent); backdrop-filter: blur(10px); font-size: 11px; font-weight: 650; }
+.cardBadge { position: absolute; bottom: 15px; left: 16px; padding: 6px 10px; border-radius: 7px; background: var(--paper-raised); color: var(--accent); font-size: 11px; font-weight: 650; }
 .cardBody { min-width: 0; padding: 22px 20px 16px; }
 .cardBody strong { display: block; font-family: var(--font-display); font-size: 30px; font-weight: 650; letter-spacing: -.055em; line-height: 1.12; }
 .cardTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 44px; line-height: 1.4; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: normal; font-family: var(--font-sans); font-size: 16px; font-weight: 600; letter-spacing: -.025em; }

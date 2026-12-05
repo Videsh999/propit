@@ -4,8 +4,8 @@ Work on `codex/propit-2-foundation`. Each milestone has a working entry point, p
 
 | Milestone | Scope | Acceptance evidence |
 | --- | --- | --- |
-| 1. Audit and baseline | Repository, Rezy, technical debt, security, performance, architecture and branch. | Six audit/plan documents, reproducible baseline checks, live alias and coverage limits. [Repository audit](REPOSITORY_AUDIT.md) |
-| 2. Design and navigation | Forest and ivory visual identity, semantic tokens, typography, dark mode, accessible components and component preview. Responsive public, discovery, profile, auth, developer and staff layouts. Homepage with map, lifestyle research, developers, localities, trust and next actions. Information-rich property cards. | Keyboard and focus flows, meaningful empty/error states, touch and reduced motion, responsive checks and documented color contrast. [Design system](DESIGN_SYSTEM.md) |
+| 1. Audit and baseline | Repository, Rezy, technical debt, security, performance, architecture and branch. | Completed baseline audit and six documents. Record live alias and verified hosted policy metadata. [Repository audit](REPOSITORY_AUDIT.md) |
+| 2. Design and navigation | Forest and ivory visual identity, semantic tokens, typography, dark mode, accessible components and component preview. Responsive public, discovery, profile, auth, developer and staff layouts. Homepage with map, lifestyle research, developers, localities, trust and next actions. Information-rich property cards. | Design foundation verified locally, including theme switching, phone navigation, dialog focus, shortlist, comparison and developer directory. Complete the remaining component coverage, partner layouts and broader accessibility testing. [Design system](DESIGN_SYSTEM.md) |
 | 3. Data and access | Roles, grants, users and organizations, owned customer and workforce data, selective normalization, numeric pricing and geographic indexes. Auth, verification, recovery, signed storage and audit. | Reconcile live schema in staging, prove migration safety and two-organization isolation, run real AAL1/AAL2 tests and verify local UI/API flows. Keep sample, proposed, observed and verified records labeled consistently. |
 | 4. Command Center | Sidebar, overview, source-derived metrics and trends, action center, permission-aware search, people and roles, filters, tables, audit and system health. | Each table and action uses an actual backend. Check role-restricted results, safe empty states, defined metrics, refresh, pagination and exports. |
 | 5. Properties and projects | Eight-step property intake, detail views, valid revision/publication/archive flows, project→phase→tower→floor→unit hierarchy, availability matrix, sourcing, price history and duplicate review. | Demonstrate the complete editing and publication sequence, archived stock, concurrent updates, dated availability evidence and preservation of earlier values. |
@@ -15,7 +15,7 @@ Work on `codex/propit-2-foundation`. Each milestone has a working entry point, p
 
 ## Dependencies and release
 
-- Obtain schema visibility and a separate Supabase staging project for hosted tests. The connection currently denies schema inspection on `axxpkrjzgkyychswjwqr`.
+- The production dashboard confirms the existing application tables and policies. A separate Supabase staging project with migration and provider access is required for end-to-end hosted tests. The connector still denies access to `axxpkrjzgkyychswjwqr`.
 - Use authorized catalogue, availability, image and document sources. Record a source, collection date, freshness and reviewer for material fields.
 - Configure mail delivery and Google or phone authentication where those flows are enabled. Treat unavailable providers as an unavailable state and publish verification evidence in staging.
 - Keep destructive database actions and production promotion gated on explicit approval. Complete Phase 1 acceptance before Phase 2 development.

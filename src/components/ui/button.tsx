@@ -8,7 +8,7 @@ type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "border border-accent bg-accent bg-[image:linear-gradient(145deg,#ffffff16,transparent)] text-[var(--accent-ink)] hover:bg-accent-hover active:translate-y-px shadow-e1",
+    "border border-accent bg-accent text-accent-ink hover:bg-accent-hover active:translate-y-px shadow-e1",
   secondary:
     "bg-raised text-ink border border-line shadow-e1 hover:border-line-strong hover:bg-sunk active:translate-y-px",
   ghost: "text-ink hover:bg-sunk active:translate-y-px",
@@ -46,4 +46,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...props}
     />
   );
+});
+
+export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { "aria-label": string }>(function IconButton(
+  { className, ...props }, ref,
+) {
+  return <Button ref={ref} type="button" {...props} className={cn("size-[var(--control-touch)] shrink-0 px-0", className)} />;
 });

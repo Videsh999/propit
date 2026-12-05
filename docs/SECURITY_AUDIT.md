@@ -1,6 +1,6 @@
 # Phase 1 security audit
 
-The baseline is development commit `0f62a26`. The dependency advisory check reported zero known production vulnerabilities for the audited lockfile. Local SQL and HTTP checks covered RLS, approved catalogue visibility, staff role revocation, second-factor permission checks, append-only listing decisions for ordinary staff, request validation, origin checking, security headers and rate limits. Hosted Supabase schema access was denied. The findings below reflect source and local test evidence.
+The baseline is development commit `0f62a26`. The dependency advisory check reported zero known production vulnerabilities for the audited lockfile. Local SQL and HTTP checks covered RLS, approved catalogue visibility, staff role revocation, second-factor permission checks, append-only listing decisions for ordinary staff, request validation, origin checking, security headers and rate limits. Read-only dashboard inspection confirmed RLS on the five hosted application tables and six public policies. Custom SMTP was disabled, and the staff schema was absent from the schema picker. Grants, routines and end-to-end hosted login were outside that dashboard check.
 
 | Priority | Area | Finding and acceptance work |
 | --- | --- | --- |

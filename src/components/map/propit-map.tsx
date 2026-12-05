@@ -27,6 +27,7 @@ import { boundsFromPoints } from "@/lib/geo/spatial";
 import type { Bounds, LatLng, Locality, Poi } from "@/types";
 import { HYDERABAD_MAX_BOUNDS, INITIAL_FIT, MAX_ZOOM, MIN_ZOOM } from "@/lib/map/viewport";
 import { useOrr } from "@/lib/hooks/use-orr";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { CLUSTER_MAX_ZOOM } from "@/lib/map/constants";
 import { AnchorPin } from "./anchor-pin";
 import { LocalityMarker } from "./locality-marker";
@@ -198,6 +199,7 @@ export function PropitMap({
   })));
 
   // ---- basemap -----------------------------------------------------------
+  const theme = useMediaQuery("(prefers-color-scheme: dark)") ? "dark" : "light";
   const sources = useMemo(() => basemapSources(), []);
   const [sourceIndex, setSourceIndex] = useState(0);
   const source: BasemapSource | undefined = sources[sourceIndex];
@@ -205,11 +207,11 @@ export function PropitMap({
   // A raster style is pure derivation from the source, so it needs no effect
   // and is ready on the very first render.
   const rasterStyle = useMemo(
-    () => (source?.kind === "raster" ? buildRasterStyle(source, "light") : null),
-    [source],
+    () => (source?.kind === "raster" ? buildRasterStyle(source, theme) : null),
+    [source, theme],
   );
   const [vectorStyle, setVectorStyle] = useState<StyleSpecification | null>(null);
-  const fallbackStyle = useMemo(() => groundOnlyStyle("light"), []);
+  const fallbackStyle = useMemo(() => groundOnlyStyle(theme), [theme]);
   const style = rasterStyle ?? vectorStyle ?? fallbackStyle;
 
   /**
@@ -227,7 +229,7 @@ export function PropitMap({
     const ac = new AbortController();
     const timer = window.setTimeout(() => ac.abort(), 3500);
 
-    loadVectorStyle(source, "light", ac.signal)
+    loadVectorStyle(source, theme, ac.signal)
       .then((next) => {
         if (!cancelled) setVectorStyle(next);
       })
@@ -247,7 +249,7 @@ export function PropitMap({
       window.clearTimeout(timer);
       ac.abort();
     };
-  }, [source, sourceIndex, sources, reloadKey]);
+  }, [source, sourceIndex, sources, reloadKey, theme]);
 
   /**
    * Fail over when imagery does not arrive.
