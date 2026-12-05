@@ -1,4 +1,4 @@
-import { prepareStore } from "@/lib/data/store";
+import { getStore, prepareStore } from "@/lib/data/store";
 import Link from "next/link";
 import { allDevelopers, allLocalities, allProjects, featuredProjects, queryProperties } from "@/lib/data/repository";
 import { formatCount, formatPrice, formatPriceSqft, projectStatusLabel } from "@/lib/format";
@@ -95,8 +95,11 @@ export default async function HomePage() {
 
   return (
     <main>
+      {getStore().properties.length === 0 && <p className="border-b border-line bg-raised px-5 py-3 text-center text-sm text-ink">
+        No homes are published yet. You can still explore the Hyderabad map and use the property tools.
+      </p>}
       <Hero localities={localities} mapProjects={mapProjects} initialResults={{ total, items, points, contextPoints, localityCounts }}
-        prime={prime} projects={projects}>
+        prime={inventory.length > 0 ? prime : null} projects={catalogueProjects.length > 0 ? projects : null}>
         {directory}
         <section className="mt-12 grid gap-4 rounded-lg border border-line bg-raised p-6 sm:mt-16 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8" aria-labelledby="evidence-heading">
           <div>

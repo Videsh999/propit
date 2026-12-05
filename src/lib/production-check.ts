@@ -17,11 +17,9 @@ async function checkDependencies(demo: boolean): Promise<string[]> {
   if ((process.env.RATE_LIMIT_SECRET?.trim().length ?? 0) < 32) failures.push("RATE_LIMIT_SECRET must contain at least 32 characters.");
   if (failures.length || !config || !secret) return failures;
   const options = { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(10_000) }) } };
-  const publicDb = createClient(config.url, config.key, options);
   const admin = createClient(config.url, secret, options);
   const checks = await Promise.allSettled([
-    // Sample property records may be used while the live admin and customer
-    // workflows are brought online. Publication remains staff-controlled.
+    // A production site can launch before its first catalog is published.
     (async () => {
       for (const table of ["customer_states", "viewing_requests", "listing_submissions"]) {
         const { error } = await admin.from(table).select("user_id").limit(0);
@@ -41,7 +39,7 @@ async function checkDependencies(demo: boolean): Promise<string[]> {
   for (const check of checks) {
     if (check.status !== "rejected") continue;
     const message = check.reason instanceof Error ? check.reason.message : "";
-    failures.push(/^(A validated|Customer database|Distributed request|Supabase Auth|Enable email|Email confirmation)/.test(message) ? message : "A production dependency could not be verified.");
+    failures.push(/^(Customer database|Distributed request|Supabase Auth|Enable email|Email confirmation)/.test(message) ? message : "A production dependency could not be verified.");
   }
   return failures;
 }

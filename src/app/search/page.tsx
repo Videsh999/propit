@@ -38,6 +38,7 @@ export default async function SearchPage() {
 
   return (
     <main>
+      {store.properties.length === 0 && <p className="border-b border-line bg-raised px-5 py-3 text-center text-sm text-ink">No homes are published yet.</p>}
       <Suspense fallback={null}>
         <SearchUrlSync />
       </Suspense>
