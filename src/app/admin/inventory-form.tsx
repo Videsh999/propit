@@ -36,6 +36,14 @@ export function InventoryForm({ project, operation, unit, towers = [], floors = 
       <label>Unit number<input name="unitNumber" required maxLength={80} /></label>
       <label>Configuration<input name="configuration" required maxLength={100} /></label>
       <label>Carpet area (sq ft)<input name="carpetSqft" type="number" min={0.01} max={1000000} step={0.01} required /></label>
+      <label>Built-up area (sq ft)<input name="builtUpSqft" type="number" min={0.01} max={1000000} step={0.01} /></label>
+      <label>Super built-up area (sq ft)<input name="superBuiltUpSqft" type="number" min={0.01} max={1000000} step={0.01} /></label>
+      <label>Saleable area (sq ft)<input name="saleableSqft" type="number" min={0.01} max={1000000} step={0.01} /></label>
+      <label>Plot area (sq ft)<input name="plotSqft" type="number" min={0.01} max={1000000} step={0.01} /></label>
+      <label>Balcony area (sq ft)<input name="balconySqft" type="number" min={0.01} max={1000000} step={0.01} /></label>
+      <label>Terrace area (sq ft)<input name="terraceSqft" type="number" min={0.01} max={1000000} step={0.01} /></label>
+      <label>Original area unit<select name="originalAreaUnit" defaultValue="sqft">{["sqft","sqm","sqyd","acre","hectare"].map(unit=><option key={unit} value={unit}>{unit}</option>)}</select></label>
+      <label>Original source area<input name="originalAreaValue" type="number" min={0.01} max={1000000000} step={0.001} /></label>
     </>}
     {operation === "observation" && <>
       <input type="hidden" name="unitId" value={unit} />

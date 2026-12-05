@@ -151,7 +151,7 @@ export function PropertyDetail({
           <Section id="costs" title="Costs & specifications">
             <dl className="grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
               <Spec label={property.listingType === "rent" ? "Monthly rent" : "Listed price"} value={price} />
-              <Spec label="Price per sq.ft" value={formatPriceSqft(property.pricePerSqft)} />
+              <Spec label="Price per sq.ft" value={formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)} />
               <Spec label="Maintenance" value={`₹${property.maintenanceMonthly.toLocaleString("en-IN")}/mo`} />
               {!isPlot && <>
               <Spec label="Furnishing" value={furnishingLabel(property.furnishing)} />
@@ -245,7 +245,7 @@ export function PropertyDetail({
               <span className="tnum text-[30px] font-semibold tracking-tight text-ink">{price}</span>
             </div>
             <p className="tnum mt-1 text-[13px] text-muted">
-              {formatPriceSqft(property.pricePerSqft)} · {formatArea(property.builtupAreaSqft)}
+              {formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)} · {formatArea(property.builtupAreaSqft)} built-up
             </p>
 
             {property.listingType === "buy" && <EmiBlock price={property.price} />}

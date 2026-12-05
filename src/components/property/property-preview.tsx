@@ -86,7 +86,7 @@ export function PropertyPreview({ className, error = false, onRetry }: {
 
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="tnum text-[20px] font-semibold tracking-tight text-ink">{price}</span>
-            {p.listingType === "buy" && <span className="tnum text-[12px] text-faint">{formatPriceSqft(p.pricePerSqft)}</span>}
+            {p.listingType === "buy" && <span className="tnum text-[12px] text-faint">{formatPriceSqft(p.pricePerSqft, p.pricePerSqftBasis)}</span>}
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">

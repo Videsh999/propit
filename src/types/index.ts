@@ -188,6 +188,8 @@ export interface Property {
 
   price: number;
   pricePerSqft: number;
+  pricePerSqftBasis?: "carpet" | "built_up" | "super_built_up" | "saleable" | "plot" | "legacy_unknown";
+  areaMeasurementType?: "carpet" | "built_up" | "super_built_up" | "saleable" | "plot" | "legacy_unknown";
   rentMonthly: number | null;
   deposit: number | null;
   maintenanceMonthly: number;
@@ -195,6 +197,10 @@ export interface Property {
   carpetAreaSqft: number;
   builtupAreaSqft: number;
   superBuiltupAreaSqft?: number | null;
+  saleableAreaSqft?: number | null;
+  plotAreaSqft?: number | null;
+  balconyAreaSqft?: number | null;
+  terraceAreaSqft?: number | null;
   floorPlanUrl?: string | null;
   bedrooms: number;
   bathrooms: number;

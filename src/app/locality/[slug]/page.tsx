@@ -196,7 +196,7 @@ export default async function LocalityPage({ params }: { params: Promise<{ slug:
                       <p className="tnum mt-1 text-[15px] font-semibold text-ink">
                         {formatPrice(p.price)}
                         <span className="ml-2 text-[12px] font-normal text-faint">
-                          {formatPriceSqft(p.pricePerSqft)}
+                          {formatPriceSqft(p.pricePerSqft, p.pricePerSqftBasis)}
                         </span>
                       </p>
                     </Link>

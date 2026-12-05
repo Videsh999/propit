@@ -47,8 +47,11 @@ export const catalogSchema = z.object({
   })).max(5000),
   properties: z.array(z.object({
     id, slug, projectId: id.nullable(), localityId: id, listingType: listingTypeSchema, propertyType: propertyTypeSchema, location: latLngSchema, title: text, address: text,
-    price: amount, pricePerSqft: amount, rentMonthly: amount.nullable(), deposit: amount.nullable(), maintenanceMonthly: amount,
-    carpetAreaSqft: amount, builtupAreaSqft: amount, superBuiltupAreaSqft: amount.nullable().optional(), floorPlanUrl: url.nullable().optional(),
+    price: amount, pricePerSqft: amount, pricePerSqftBasis: z.enum(["carpet","built_up","super_built_up","saleable","plot","legacy_unknown"]).optional(),
+    areaMeasurementType: z.enum(["carpet","built_up","super_built_up","saleable","plot","legacy_unknown"]).optional(),
+    rentMonthly: amount.nullable(), deposit: amount.nullable(), maintenanceMonthly: amount,
+    carpetAreaSqft: amount, builtupAreaSqft: amount, superBuiltupAreaSqft: amount.nullable().optional(),
+    saleableAreaSqft: amount.nullable().optional(), plotAreaSqft: amount.nullable().optional(), balconyAreaSqft: amount.nullable().optional(), terraceAreaSqft: amount.nullable().optional(), floorPlanUrl: url.nullable().optional(),
     bedrooms: count, bathrooms: count, balconies: count, parking: count, floor: z.number().int().min(-10).max(200), totalFloors: count,
     facing: text, furnishing: z.enum(["unfurnished", "semi_furnished", "fully_furnished"]), ageYears: amount, possession: possessionSchema, availabilityDate: text,
     amenities: strings, images: z.array(z.object({ url, roomTag: text, caption: text.optional(), alt: text.optional(),

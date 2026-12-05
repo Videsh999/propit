@@ -50,7 +50,7 @@ const ROWS: Row[] = [
   { label: "Sale price", get: (p) => p.listingType === "buy" ? formatPrice(p.price, { compact: false }) : "—", better: "low", raw: (p) => p.listingType === "buy" ? p.price : NaN },
   { label: "Monthly rent", get: (p) => p.listingType === "rent" && p.rentMonthly != null ? formatRent(p.rentMonthly) : "—", better: "low", raw: (p) => p.listingType === "rent" ? p.rentMonthly ?? NaN : NaN },
   { label: "Security deposit", get: (p) => p.listingType === "rent" && p.deposit != null ? formatPrice(p.deposit, { compact: false }) : "—" },
-  { label: "Price per sq.ft", get: (p) => p.listingType === "buy" ? formatPriceSqft(p.pricePerSqft) : "—", better: "low", raw: (p) => p.listingType === "buy" ? p.pricePerSqft : NaN },
+  { label: "Price per sq.ft", get: (p) => p.listingType === "buy" ? formatPriceSqft(p.pricePerSqft, p.pricePerSqftBasis) : "—", better: "low", raw: (p) => p.listingType === "buy" && p.pricePerSqftBasis !== "legacy_unknown" ? p.pricePerSqft : NaN },
   { label: "Built-up area", get: (p) => p.propertyType === "plot" ? "—" : formatArea(p.builtupAreaSqft), better: "high", raw: (p) => p.propertyType === "plot" ? NaN : p.builtupAreaSqft },
   { label: "Plot area", get: (p) => p.propertyType === "plot" ? formatArea(p.builtupAreaSqft) : "—" },
   { label: "Super built-up area", get: (p) => p.superBuiltupAreaSqft ? formatArea(p.superBuiltupAreaSqft) : "—" },

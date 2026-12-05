@@ -71,6 +71,7 @@ function Shell({ staff, active, children }: {
           <div><strong>PropIT</strong><span>Command Center</span></div>
         </div>
         <nav aria-label="Staff workspace">
+          {staff.permissions.includes("catalog.review") && <Link href="/admin/developer-submissions">Developer submissions</Link>}
           {staff.permissions.includes("media.read") && <Link href="/admin/media">Media Studio</Link>}
           {staff.permissions.includes("documents.read") && <Link href="/admin/documents">Private documents</Link>}
           {staff.permissions.includes("imports.read") && <Link href="/admin/imports" aria-current={active === "imports" ? "page" : undefined}>Data imports</Link>}

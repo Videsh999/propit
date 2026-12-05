@@ -14,7 +14,7 @@ export function PropertyForm({operation,record,project,units=[]}:{
   const inputs = [
     ["title","Title",record?.title,160],["address","Public address",record?.address,240],
     ["latitude","Latitude",record?.latitude,24],["longitude","Longitude",record?.longitude,24],
-    ["price","Asking price (₹; monthly for rent)",record?.price,24],["area","Carpet area (sq ft)",record?.area,24],
+    ["price","Asking price (₹; monthly for rent)",record?.price,24],["area","Area value (sq ft; legacy-compatible)",record?.area,24],
     ["bedrooms","Bedrooms",record?.bedrooms,3],["bathrooms","Bathrooms",record?.bathrooms,3],
     ["imageUrl","Approved public image HTTPS URL",record?.image_url,2000],["sourceReference","Private source reference",record?.source_reference,500],
   ] as const;
@@ -39,6 +39,24 @@ export function PropertyForm({operation,record,project,units=[]}:{
         </select>
       </label>
       {inputs.map(([name,title,value,max])=><label key={name}>{title}<input name={name} defaultValue={value} maxLength={max} required/></label>)}
+      <label>Area measurement basis
+        <select name="areaMeasurementType" defaultValue={record?.area_measurement_type ?? "carpet"}>
+          {(["carpet","built_up","super_built_up","saleable","plot","legacy_unknown"] as const).map(value=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}
+        </select>
+      </label>
+      {([
+        ["carpetAreaSqft","Carpet area (sq ft)",record?.carpet_area_sqft],
+        ["builtUpAreaSqft","Built-up area (sq ft)",record?.built_up_area_sqft],
+        ["superBuiltUpAreaSqft","Super built-up area (sq ft)",record?.super_built_up_area_sqft],
+        ["saleableAreaSqft","Saleable area (sq ft)",record?.saleable_area_sqft],
+        ["plotAreaSqft","Plot area (sq ft)",record?.plot_area_sqft],
+        ["balconyAreaSqft","Balcony area (sq ft)",record?.balcony_area_sqft],
+        ["terraceAreaSqft","Terrace area (sq ft)",record?.terrace_area_sqft],
+        ["originalAreaValue","Original source area value",record?.original_area_value],
+      ] as const).map(([name,title,value])=><label key={name}>{title}<input type="number" name={name} min="0.01" step="any" defaultValue={value ?? ""}/></label>)}
+      <label>Original source area unit<select name="originalAreaUnit" defaultValue={record?.original_area_unit ?? ""}>
+        <option value="">Unknown or not supplied</option>{["sqft","sqm","sqyd","acre","hectare"].map(unit=><option key={unit} value={unit}>{unit}</option>)}
+      </select></label>
       {selects.map(([name,title,options,value])=><label key={name}>{title}<select name={name} defaultValue={value}>
         {options.map(option=><option key={option} value={option}>{option.replaceAll("_"," ")}</option>)}
       </select></label>)}

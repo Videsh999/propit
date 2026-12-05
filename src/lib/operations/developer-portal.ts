@@ -5,9 +5,15 @@ import { serverDatabase } from "@/lib/supabase/server";
 
 const portalSchema = z.object({
   organizations: z.array(z.object({
-    id: z.uuid(), name: z.string(), legal_name: z.string(), role: z.enum(["representative", "organization_administrator"]),
+    id: z.uuid(), name: z.string(), legal_name: z.string(), role: z.enum(["organization_owner","organization_administrator","project_manager","inventory_manager","sales_manager","sales_representative","document_manager","marketing_manager","read_only_analyst","representative"]),
   })),
   projects: z.array(z.object({ id: z.uuid(), name: z.string(), locality: z.string(), status: z.literal("approved") })).max(26),
+  dashboard: z.object({
+    developerName:z.string(), projects:z.object({total:z.number(),approved:z.number(),draft:z.number(),underReview:z.number()}),
+    units:z.object({total:z.number(),available:z.number(),reserved:z.number(),sold:z.number(),unconfirmed:z.number(),stale:z.number()}),
+    pendingSubmissions:z.number(),recentActivity:z.array(z.object({type:z.string(),status:z.string(),updatedAt:z.string()})),
+    customerEnquiriesAvailable:z.boolean(),analyticsAvailable:z.boolean(),
+  }).nullable().optional(),
 });
 
 export async function loadDeveloperPortal(organization: string | null, page: number) {
@@ -21,9 +27,12 @@ export async function loadDeveloperPortal(organization: string | null, page: num
     }
     if (!user.user) return { state: "anonymous" } as const;
 
-    const { data, error } = await database.rpc("developer_portal", { organization, page_offset: page * 25 });
+    const [{ data, error }, dashboardResponse] = await Promise.all([
+      database.rpc("developer_portal", { organization, page_offset: page * 25 }),
+      organization ? database.rpc("developer_dashboard", { org_id: organization }) : Promise.resolve({ data: null, error: null }),
+    ]);
     if (error) return { state: error.code === "42501" ? "forbidden" : "unavailable" } as const;
-    const portal = portalSchema.parse(data);
+    const portal = portalSchema.parse({ ...(data as object), dashboard: dashboardResponse.error ? null : dashboardResponse.data });
     if (!portal.organizations.length) return { state: "forbidden" } as const;
     return { state: "ready", ...portal } as const;
   } catch {

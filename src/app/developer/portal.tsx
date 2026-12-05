@@ -18,20 +18,24 @@ export async function DeveloperPortal({ organization = null, page = 0 }: { organ
   if (isDemoDeployment()) notFound();
   const access = await loadDeveloperPortal(organization, page);
   if (access.state === "anonymous") return <PortalLayout>
-    <p>Sign in with an account assigned to an approved developer organization.</p>
+    <p>Sign in with an approved developer account, or submit an organization application for staff review.</p>
     <Link className="inline-flex min-h-11 items-center font-semibold text-accent" href={authPageHref("login", "/developer")}>Sign in</Link>
+    <Link className="ml-4 inline-flex min-h-11 items-center font-semibold text-accent" href="/developer/onboarding">Apply to join PropIT</Link>
   </PortalLayout>;
   if (access.state !== "ready") return <PortalLayout>
     <p role="status">{access.state === "forbidden" ? "This account has no access to the requested developer organization."
       : "The developer portal is unavailable for this environment."}</p>
+    {access.state === "forbidden" && !organization && <Link href="/developer/onboarding" className="inline-flex min-h-11 items-center font-semibold text-accent">Submit an organization application</Link>}
     {organization && <Link href="/developer" className="inline-flex min-h-11 items-center font-semibold text-accent">Back to organizations</Link>}
   </PortalLayout>;
 
   const current = access.organizations.find(item => item.id === organization);
   const projectPath = (id: string, targetPage = 0) => "/developer/projects?" + new URLSearchParams({ organization: id, page: String(targetPage) });
+  const workspacePath = (path:string,id:string)=>`${path}?${new URLSearchParams({organization:id})}`;
   return <PortalLayout>
     {current ? <>
       <Link href="/developer" className="inline-flex min-h-11 items-center font-semibold text-accent">All my organizations</Link>
+      {access.dashboard&&<section className="mb-4 rounded-2xl border border-line bg-raised p-5"><p className="text-xs font-semibold uppercase tracking-wider text-accent">Developer OS</p><h2 className="mt-1 text-2xl font-semibold">{access.dashboard.developerName} workspace</h2><div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Projects",access.dashboard.projects.total],["Approved",access.dashboard.projects.approved],["Units",access.dashboard.units.total],["Available",access.dashboard.units.available],["Reserved",access.dashboard.units.reserved],["Sold",access.dashboard.units.sold],["Unconfirmed",access.dashboard.units.unconfirmed],["Stale inventory",access.dashboard.units.stale],["Pending submissions",access.dashboard.pendingSubmissions]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-paper p-3"><p className="text-xs text-muted">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{Number(value).toLocaleString("en-IN")}</p></div>)}</div><nav className="mt-5 flex flex-wrap gap-3">{[["Projects","/developer/projects"],["Submissions","/developer/submissions"]].map(([label,path])=><Link key={label} className="inline-flex min-h-10 items-center rounded-lg border border-line px-3 text-sm font-medium" href={workspacePath(path,current.id)}>{label}</Link>)}</nav><p className="mt-3 text-xs text-muted">Metrics come from authorized organization records. Enquiries and analytics are unavailable until their data sources are connected.</p></section>}
       <section className="rounded-2xl border border-line bg-raised p-5" aria-label="Approved projects">
         <h2 className="text-xl font-semibold">{current.name} projects</h2>
         {access.projects.length ? <ul className="mt-3 divide-y divide-line">{access.projects.slice(0, 25).map(project =>
@@ -44,7 +48,7 @@ export async function DeveloperPortal({ organization = null, page = 0 }: { organ
         </nav>}
       </section>
     </> : <section className="rounded-2xl border border-line bg-raised p-5">
-      <h2 className="text-xl font-semibold">My organizations</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">My organizations</h2><Link className="inline-flex min-h-10 items-center rounded-lg bg-accent px-3 text-sm font-semibold text-accent-ink" href="/developer/onboarding">Apply for an organization</Link></div>
       <ul className="mt-3 divide-y divide-line">{access.organizations.map(item => <li key={item.id} className="py-3">
         <Link className="font-semibold text-accent" href={projectPath(item.id)}>{item.name}</Link>
         <p>{item.legal_name} · {item.role.replaceAll("_", " ")}</p>

@@ -100,7 +100,7 @@ export function PropertyCard({
 
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <span className="tnum text-[17px] font-semibold tracking-tight text-ink">{priceLabel}</span>
-            <span className="tnum text-[12px] text-faint">{formatPriceSqft(property.pricePerSqft)}</span>
+            <span className="tnum text-[12px] text-faint">{formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)}</span>
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">

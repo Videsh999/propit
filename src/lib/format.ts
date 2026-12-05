@@ -20,8 +20,10 @@ export function formatRent(n: number): string {
   return `₹${Math.round(n).toLocaleString("en-IN")}/mo`;
 }
 
-export function formatPriceSqft(n: number): string {
-  return `₹${Math.round(n).toLocaleString("en-IN")}/sq.ft`;
+export function formatPriceSqft(n: number, basis?: string): string {
+  if (basis === "legacy_unknown") return "Rate unavailable (area basis unconfirmed)";
+  const label = ({carpet:"carpet",built_up:"built-up",super_built_up:"super built-up",saleable:"saleable",plot:"plot"} as Record<string,string>)[basis ?? ""];
+  return `₹${Math.round(n).toLocaleString("en-IN")}/${label ? `${label} ` : ""}sq.ft`;
 }
 
 export function formatArea(n: number): string {

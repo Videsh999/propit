@@ -275,6 +275,8 @@ export function generate(): GeneratedData {
         }${loc.name}, ${loc.corridor.split("·")[0].trim()} Hyderabad`,
         price,
         pricePerSqft: sqftRate,
+        pricePerSqftBasis: "built_up",
+        areaMeasurementType: "built_up",
         rentMonthly,
         deposit: rentMonthly ? rentMonthly * (rnd() < 0.5 ? 6 : 10) : null,
         maintenanceMonthly: Math.round((builtup * (2.2 + rnd() * 2.4)) / 100) * 100,

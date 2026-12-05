@@ -64,7 +64,7 @@ export function FeaturedProperties({ properties }: { properties: InsightsPropert
               <p className="tnum mt-1.5 text-[16px] font-semibold text-ink">
                 {formatPrice(p.price)}
                 <span className="ml-2 text-[12px] font-normal text-faint">
-                  {formatPriceSqft(p.pricePerSqft)}
+                  {formatPriceSqft(p.pricePerSqft, p.pricePerSqftBasis)}
                 </span>
               </p>
             </Link>

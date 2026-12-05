@@ -38,7 +38,8 @@ export async function InventoryWorkspace({ session, project, page }: { session: 
     </div>
     {data.units.length ? <ul className={styles.queue}>{data.units.slice(0, 25).map(unit => <li className={styles.queueItem} key={unit.id}>
       <div><h3>{unit.unit_number}</h3>
-        <p>{unit.tower_name ? `${unit.tower_name} · Floor ${unit.floor_number} · ` : ""}{unit.configuration} · {unit.carpet_sqft} sq ft</p>
+        <p>{unit.tower_name ? `${unit.tower_name} · Floor ${unit.floor_number} · ` : ""}{unit.configuration} · Carpet {unit.carpet_sqft.toLocaleString("en-IN")} sq ft</p>
+        <p className="text-sm text-muted">{[["Built-up",unit.built_up_sqft],["Super built-up",unit.super_built_up_sqft],["Saleable",unit.saleable_sqft],["Plot",unit.plot_sqft],["Balcony",unit.balcony_sqft],["Terrace",unit.terrace_sqft]].filter(([,value])=>value!==null).map(([label,value])=>`${label} ${Number(value).toLocaleString("en-IN")} sq ft`).join(" · ")||"No additional area measurements"}</p>
         <p>{unit.availability.replaceAll("_", " ")}{unit.stale && " · Last observation is stale"}</p>
         {unit.history[0] && <p>Last asking price {money.format(unit.history[0].asking_price)} · {unit.history[0].observed_on}</p>}
       </div>

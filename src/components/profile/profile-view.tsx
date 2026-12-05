@@ -273,7 +273,7 @@ function PropertyGrid({
             <p className="tnum mt-1 text-[15px] font-semibold text-ink">
               {p.listingType === "rent" && p.rentMonthly ? formatRent(p.rentMonthly) : formatPrice(p.price)}
               <span className="ml-2 text-[12px] font-normal text-faint">
-                {p.listingType === "rent" ? "Monthly rent" : formatPriceSqft(p.pricePerSqft)}
+                {p.listingType === "rent" ? "Monthly rent" : formatPriceSqft(p.pricePerSqft, p.pricePerSqftBasis)}
               </span>
             </p>
           </Link>
