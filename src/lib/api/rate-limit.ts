@@ -5,10 +5,10 @@ import { requiresHostedProtection, supabaseConfig, supabaseServerKey } from "@/l
 import { HttpError } from "./http";
 
 const local = new Map<string, { count: number; until: number }>();
-const policies = { read: 240, search: 120, ai: 15, write: 10, account: 60 } as const;
+const policies = { read: 240, search: 120, ai: 15, write: 10, account: 60, staffSignIn: 8 } as const;
 
 /** Shared DB counter in production; bounded process-local counters in previews. */
-export async function requestBudget(request: Request, scope: keyof typeof policies, userId?: string): Promise<void> {
+export async function requestBudget(request: { headers: Pick<Headers, "get"> }, scope: keyof typeof policies, userId?: string): Promise<void> {
   const ip = process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() : null;
   const identity = userId ?? ip ?? "anonymous";
   const production = requiresHostedProtection();

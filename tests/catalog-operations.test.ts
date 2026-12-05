@@ -17,9 +17,11 @@ test("catalogue records require MFA, independent review and current revisions", 
   ));
   const newDeveloper = { name: "Demonstration Builder", legalName: "Demonstration Builder LLP", website: "https://example.com" };
 
-  async function session(user: string, aal = "aal2") {
+  async function session(user: string, aal = "aal2", method?: string) {
     await db.exec("reset role; set role authenticated");
-    await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: user, aal })]);
+    await db.query("select set_config('request.jwt.claims', $1, false)", [
+      JSON.stringify({ sub: user, aal, amr: method ? [{ method, timestamp: 1 }] : undefined }),
+    ]);
   }
   async function write(kind: CatalogKind, operation: CatalogOperation, id: string | null, revision: number | null, fields?: object) {
     const rows = await db.query<{ id: string }>("select public.admin_catalog_write($1,$2,$3,$4,$5) as id",
@@ -69,6 +71,25 @@ test("catalogue records require MFA, independent review and current revisions", 
     await session(actor.manager, "aal1");
     await assert.rejects(read("developer"), { code: "42501" });
     await assert.rejects(write("developer", "create", null, null, newDeveloper), { code: "42501" });
+    await db.exec("reset role");
+    await db.query("update propit_ops.staff_assignments set allow_password_sign_in = true where user_id = $1", [actor.manager]);
+    await assert.rejects(
+      db.query("update propit_ops.staff_assignments set allow_password_sign_in = true where user_id = $1", [actor.operator]),
+      { code: "23505" },
+    );
+    for (const [id, method] of [[actor.manager, "magiclink"], [actor.operator, "password"], [actor.customer, "password"]]) {
+      await session(id, "aal1", method);
+      await assert.rejects(read("developer"), { code: "42501" });
+    }
+    await session(actor.manager, "aal1", "password");
+    const { rows: signedIn } = await db.query<{ value: { requiresMfa: boolean } }>("select public.admin_capabilities() as value");
+    assert.equal(signedIn[0].value.requiresMfa, false);
+    assert.deepEqual((await read("developer")).records, []);
+    await assert.rejects(write("developer", "approve", null, null, newDeveloper), { code: "42501" });
+    await db.exec("reset role");
+    await db.query("update propit_ops.staff_assignments set allow_password_sign_in = false where user_id = $1", [actor.manager]);
+    await session(actor.manager, "aal1", "password");
+    await assert.rejects(read("developer"), { code: "42501" });
     await session(actor.manager);
     const developer = await write("developer", "create", null, null, newDeveloper);
     assert.equal((await read("developer", developer)).records[0].status, "draft");

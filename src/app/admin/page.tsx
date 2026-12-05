@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Building, ClipboardCheck, Database, History, ShieldCheck, Users } from "lucide-react";
-import { authPageHref } from "@/lib/auth/email-link";
 import { isDemoDeployment } from "@/lib/deployment";
 import {
   cursorSchema, reasonLabels, statusSchema, statuses, views,
@@ -12,6 +11,7 @@ import {
 import { readWorkspace, staffSession } from "@/lib/operations/server";
 import { ReviewForm } from "./review-form";
 import { StaffMfa } from "./staff-mfa";
+import { StaffSignIn } from "./staff-sign-in";
 import styles from "./workspace.module.css";
 import { StatusBadge } from "@/components/ui/badge";
 import { CatalogWorkspace } from "./catalog-workspace";
@@ -124,8 +124,7 @@ export default async function AdminPage({ searchParams }: {
     <p>Staff sign-in needs a Supabase connection for this environment.</p>
   </Gate>;
   if (session.state === "anonymous") return <Gate title="Sign in to Command Center">
-    <p>Use your assigned PropIT staff account.</p>
-    <Link className={styles.primary} href={authPageHref("login", "/admin")}>Staff sign-in</Link>
+    <StaffSignIn />
   </Gate>;
   if (session.state === "forbidden") return <Gate title="Staff access required">
     <p>Ask your PropIT operations administrator to review your access.</p>
