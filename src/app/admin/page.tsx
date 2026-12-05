@@ -61,7 +61,7 @@ function Gate({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Shell({ staff, active, children }: {
-  staff: StaffAccess; active: WorkspaceView | "developers" | "projects"; children: ReactNode;
+  staff: StaffAccess; active: WorkspaceView | "developers" | "projects" | "imports" | "data-sources" | "data-quality"; children: ReactNode;
 }) {
   return (
     <main className={styles.shell} data-staff-workspace>
@@ -73,6 +73,9 @@ function Shell({ staff, active, children }: {
         <nav aria-label="Staff workspace">
           {staff.permissions.includes("media.read") && <Link href="/admin/media">Media Studio</Link>}
           {staff.permissions.includes("documents.read") && <Link href="/admin/documents">Private documents</Link>}
+          {staff.permissions.includes("imports.read") && <Link href="/admin/imports" aria-current={active === "imports" ? "page" : undefined}>Data imports</Link>}
+          {staff.permissions.includes("sources.read") && <Link href="/admin/data-sources" aria-current={active === "data-sources" ? "page" : undefined}>Data sources</Link>}
+          {staff.permissions.includes("quality.read") && <Link href="/admin/data-quality" aria-current={active === "data-quality" ? "page" : undefined}>Data quality</Link>}
           {staff.permissions.includes("catalog.read") && <>
             <Link href="/admin/properties">Properties</Link>
             <Link href="/admin?view=developers" aria-current={active === "developers" ? "page" : undefined}>

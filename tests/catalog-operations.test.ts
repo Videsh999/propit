@@ -124,6 +124,72 @@ test("catalogue records require MFA, independent review and current revisions", 
     assert.equal(fresh.availability, "available");
     assert.deepEqual(fresh.history.map(row => row.asking_price), [19000000, 18500000]);
 
+    // Imports reuse the existing developer draft workflow and require a separate reviewer.
+    await session(actor.manager);
+    const source = (await db.query<{data:{sources:{id:string}[]}}>(
+      "select public.admin_import_workspace(null) as data",
+    )).rows[0].data.sources.find(item => item.id);
+    assert.ok(source);
+    const rawRows = [{ external_id:"SYNTH-IMPORT-01", brand_name:"Imported Demonstration Builder", legal_name:"Imported Demonstration Builder LLP", website:"https://example.org", description:"Synthetic import fixture", source_reference:"Synthetic acceptance row" }];
+    const importJob = (await db.query<{id:string}>(
+      "select public.admin_import_create($1::jsonb,$2::jsonb) as id",
+      [JSON.stringify({type:"developers",sourceId:source.id,filename:"synthetic-developers.csv",checksum:"a".repeat(64),fileBytes:256,headers:Object.keys(rawRows[0])}),JSON.stringify(rawRows)],
+    )).rows[0].id;
+    const transformed = [{rowNumber:2,values:{externalId:"SYNTH-IMPORT-01",sourceReference:"Synthetic acceptance row",name:"Imported Demonstration Builder",legalName:"Imported Demonstration Builder LLP",website:"https://example.org",description:"Synthetic import fixture"},issues:[]}];
+    const mapping = {external_id:"external_id",brand_name:"brand_name",legal_name:"legal_name",website:"website",description:"description",source_reference:"source_reference",dateFormat:"ISO"};
+    const validatedRevision = (await db.query<{revision:number}>(
+      "select public.admin_import_validate($1,$2::jsonb,$3::jsonb,$4,$5) as revision",
+      [importJob,JSON.stringify(mapping),JSON.stringify(transformed),"b".repeat(64),1],
+    )).rows[0].revision;
+    assert.equal(validatedRevision,2);
+    await session(actor.reviewer);
+    const approvedRevision = (await db.query<{revision:number}>("select public.admin_import_approve($1,$2) as revision",[importJob,validatedRevision])).rows[0].revision;
+    await session(actor.manager);
+    const processed = (await db.query<{result:{status:string;successful:number;failed:number}}>(
+      "select public.admin_import_process_batch($1,$2,100) as result",[importJob,approvedRevision],
+    )).rows[0].result;
+    assert.deepEqual(processed,{processed:1,status:"completed",successful:1,failed:0,skipped:0});
+    await db.exec("reset role");
+    const importedDeveloper = await db.query<{id:string;status:string}>(
+      "select id,status from propit_ops.developers where legal_name='Imported Demonstration Builder LLP'",
+    );
+    assert.equal(importedDeveloper.rows.length,1);
+    assert.equal(importedDeveloper.rows[0].status,"draft");
+    assert.equal((await db.query("select 1 from propit_ops.import_provenance where job_id=$1",[importJob])).rows.length,1);
+
+    await session(actor.manager);
+    const repeatedJob = (await db.query<{id:string}>("select public.admin_import_create($1::jsonb,$2::jsonb) as id",[
+      JSON.stringify({type:"developers",sourceId:source.id,filename:"repeated-developers.csv",checksum:"c".repeat(64),fileBytes:128,headers:Object.keys(rawRows[0])}),JSON.stringify(rawRows),
+    ])).rows[0].id;
+    const repeatedRevision = (await db.query<{revision:number}>("select public.admin_import_validate($1,$2::jsonb,$3::jsonb,$4,$5) as revision",[
+      repeatedJob,JSON.stringify(mapping),JSON.stringify(transformed),"d".repeat(64),1,
+    ])).rows[0].revision;
+    await session(actor.reviewer);
+    const repeatedApprovedRevision = (await db.query<{revision:number}>("select public.admin_import_approve($1,$2) as revision",[repeatedJob,repeatedRevision])).rows[0].revision;
+    await session(actor.manager);
+    const repeated = (await db.query<{result:{status:string;successful:number;skipped:number}}>(
+      "select public.admin_import_process_batch($1,$2,100) as result",[repeatedJob,repeatedApprovedRevision],
+    )).rows[0].result;
+    assert.deepEqual(repeated,{processed:1,status:"completed",successful:0,failed:0,skipped:1});
+    await db.exec("reset role");
+    assert.equal((await db.query("select 1 from propit_ops.developers where legal_name='Imported Demonstration Builder LLP'")).rows.length,1);
+
+    const unitSourceValues={external_id:"UNIT-SYNTH-01",project_id:project,tower_identifier:"Demo Tower A",floor_identifier:"7",unit_number:"702",configuration:"3 BHK",carpet_area:"125",area_unit:"sqm",asking_price:"1.5 crore",currency:"INR",availability_status:"Available",observation_date:observed.rows[0].today,source_reference:"Synthetic inventory row"};
+    const unitValues={externalId:"UNIT-SYNTH-01",sourceReference:"Synthetic inventory row",projectId:project,towerName:"Demo Tower A",floorNumber:7,unitNumber:"702",configuration:"3 BHK",carpetSqft:1345.49,askingPrice:15000000,availability:"available",observedOn:observed.rows[0].today,source:"Synthetic inventory row"};
+    await session(actor.manager);
+    const unitJob=(await db.query<{id:string}>("select public.admin_import_create($1::jsonb,$2::jsonb) as id",[
+      JSON.stringify({type:"units",sourceId:source.id,filename:"synthetic-units.csv",checksum:"e".repeat(64),fileBytes:512,headers:Object.keys(unitSourceValues)}),JSON.stringify([unitSourceValues]),
+    ])).rows[0].id;
+    const unitRevision=(await db.query<{revision:number}>("select public.admin_import_validate($1,$2::jsonb,$3::jsonb,$4,$5) as revision",[
+      unitJob,JSON.stringify({dateFormat:"ISO"}),JSON.stringify([{rowNumber:2,values:unitValues,issues:[]}]),"f".repeat(64),1,
+    ])).rows[0].revision;
+    await session(actor.reviewer);
+    const unitApproved=(await db.query<{revision:number}>("select public.admin_import_approve($1,$2) as revision",[unitJob,unitRevision])).rows[0].revision;
+    await session(actor.manager);
+    const unitProcessed=(await db.query<{result:{status:string;successful:number;failed:number}}>("select public.admin_import_process_batch($1,$2,100) as result",[unitJob,unitApproved])).rows[0].result;
+    assert.deepEqual(unitProcessed,{processed:1,status:"completed",successful:1,failed:0,skipped:0});
+    assert.ok((await inventoryRead(project)).units.some(row=>row.unit_number==="702"&&row.availability==="available"&&row.history[0]?.asking_price===15000000));
+
     await write("project", "submit", project, 1);
     await assert.rejects(inventoryWrite(project, "tower", { name: "Locked during review" }), { code: "P0004" });
     await assert.rejects(write("project", "approve", project, 2), { code: "42501" });

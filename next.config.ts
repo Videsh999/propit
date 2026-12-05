@@ -3,6 +3,7 @@ import { publicSupabaseEnvironment } from "./src/lib/supabase/environment";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   env: { ...publicSupabaseEnvironment(), NEXT_PUBLIC_PROPIT_DEMO: process.env.PROPIT_MODE === "demo" ? "1" : "0" },
   async headers() {
     return [{ source: "/:path*", headers: [
