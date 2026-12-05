@@ -5,7 +5,7 @@ import { scenarios, type Scenario } from "@/lib/finance/scenarios";
 import { ScenarioForm } from "./scenario-form";
 
 function isScenario(tool: string): tool is Scenario {
-  return Object.hasOwn(scenarios, tool);
+  return tool !== "decision-lab" && Object.hasOwn(scenarios, tool);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ tool: string }> }): Promise<Metadata> {

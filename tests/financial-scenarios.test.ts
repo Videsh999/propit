@@ -33,3 +33,21 @@ test("buy versus rent preserves matching starting capital and validates the hori
   assert.equal(result.points.length, 2);
   assert.equal(scenarioResults("buy-vs-rent", { ...input, horizonYears: "100" }), null);
 });
+
+test("Decision Lab calculates rate and expense changes against the same principal", () => {
+  const input = defaults("decision-lab");
+  const defaultResults = scenarioResults("decision-lab", input);
+  assert.ok(defaultResults);
+  const metrics = Object.fromEntries(defaultResults.metrics);
+  assert.equal(metrics["Baseline monthly EMI"], "₹1,17,156");
+  assert.equal(metrics["Scenario monthly EMI"], "₹1,34,781");
+  assert.equal(metrics["Annual expense change"], "₹2,11,502");
+
+  const lower = scenarioResults("decision-lab", { ...input, rateChange: "-8.5" });
+  assert.ok(lower);
+  assert.equal(Object.fromEntries(lower.metrics)["Scenario monthly EMI"], "₹56,250");
+  const cash = scenarioResults("decision-lab", { ...input, downPct: "100", scenarioExpenses: "5000" });
+  assert.ok(cash);
+  assert.equal(Object.fromEntries(cash.metrics)["Annual expense change"], "₹60,000");
+  assert.equal(scenarioResults("decision-lab", { ...input, rateChange: "-9" }), null);
+});

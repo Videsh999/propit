@@ -21,7 +21,7 @@ export function ScenarioForm({ tool }: { tool: Scenario }) {
         <h2 className="text-xl">Scenario results</h2>
         {result ? <dl className="tnum my-4 grid grid-cols-2 gap-3">
           {result.metrics.map(([label, value]) => <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="break-words text-lg font-semibold">{value}</dd></div>)}
-        </dl> : <p role="status" className="my-4 text-sm text-muted">Enter a valid number within the range of each assumption.</p>}
+        </dl> : <p role="status" className="my-4 text-sm text-muted">{tool === "decision-lab" ? "Check the assumption ranges. The baseline rate plus the rate change must be between 0% and 30%." : "Enter a valid number within the range of each assumption."}</p>}
         <p className="text-sm text-muted">{help}</p>
         {result?.points.length ? <details className="mt-5 border-t border-line pt-3">
           <summary className="min-h-11 py-2 font-semibold text-accent">Year-by-year projection</summary>

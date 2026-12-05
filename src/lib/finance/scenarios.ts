@@ -11,6 +11,16 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 const pctFormat = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 export const scenarios = {
+  "decision-lab": {
+    title: "Decision Lab",
+    help: "Compare two fixed-rate scenarios with the same loan amount and term. Monthly expenses include EMI and your entered non-loan costs. Annual difference uses twelve unrounded monthly differences. Actual floating-rate resets may change the payment or term.",
+    fields: [amount("price", "Property price", 18_000_000, true), percent("downPct", "Down payment", 25),
+      percent("rate", "Baseline annual interest rate", 8.5, 30),
+      ["rateChange", "Change in annual interest rate (percentage points)", 2, -30, 30, 0.01] as Field,
+      years("tenure", "Loan tenure", 20),
+      amount("baselineExpenses", "Baseline monthly non-loan expenses", 0),
+      amount("scenarioExpenses", "Scenario monthly non-loan expenses", 0)],
+  },
   "ownership-cost": {
     title: "Acquisition cost calculator",
     help: "The total adds the property price, known charges and your estimates. Enter amounts confirmed by your developer or the relevant authority. No statutory rate is applied automatically.",
@@ -56,6 +66,26 @@ export function scenarioResults(tool: Scenario, raw: Record<string, string>) {
     return !raw[key]?.trim() || !Number.isFinite(value) || value < min || value > max || (step === 1 && !Number.isInteger(value));
   })) return null;
 
+  if (tool === "decision-lab") {
+    const scenarioRate = values.rate + values.rateChange;
+    if (scenarioRate < 0 || scenarioRate > 30) return null;
+    const principal = values.price * (1 - values.downPct / 100);
+    const baseEmi = emiFor(principal, values.rate, values.tenure);
+    const scenarioEmi = emiFor(principal, scenarioRate, values.tenure);
+    const baseline = baseEmi + values.baselineExpenses;
+    const scenario = scenarioEmi + values.scenarioExpenses;
+    const difference = scenario - baseline;
+    return { metrics: [
+      ["Baseline monthly EMI", money.format(baseEmi)],
+      ["Scenario monthly EMI", money.format(scenarioEmi)],
+      ["Baseline monthly expenses", money.format(baseline)],
+      ["Scenario monthly expenses", money.format(scenario)],
+      ["Monthly expense change", money.format(difference)],
+      ["Annual expense change", money.format(difference * 12)],
+      ["Scenario annual interest rate", pctFormat.format(scenarioRate) + "%"],
+      ["Loan principal", money.format(principal)],
+    ], points: [] };
+  }
   if (tool === "ownership-cost") {
     const knownCharges = values.parking + values.clubhouse + values.registration + values.stampDuty + values.taxes
       + values.maintenanceDeposit + values.corpus + values.other;
