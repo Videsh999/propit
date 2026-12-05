@@ -37,7 +37,7 @@ async function checkDependencies(demo: boolean): Promise<string[]> {
       const response = await fetch(`${config.url}/auth/v1/settings`, { headers: { apikey: config.key }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
       if (!response.ok) throw new Error("Supabase Auth is unreachable.");
       const settings = await response.json();
-      if (!settings.external?.email || !settings.external?.google) throw new Error("Enable email and Google sign-in in Supabase Auth.");
+      if (!settings.external?.email) throw new Error("Enable email sign-in in Supabase Auth.");
       if (settings.mailer_autoconfirm) throw new Error("Email confirmation must remain enabled.");
     })()] : []),
   ]);
