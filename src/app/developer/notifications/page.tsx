@@ -19,6 +19,13 @@ const titles: Record<string, string> = {
   changes_requested: "Staff requested proposal changes",
   approved: "Staff approved a proposal",
   rejected: "Staff rejected a proposal",
+  applied: "Approved changes were applied",
+  application_conflict: "A proposal needs an updated revision",
+  application_failed: "A proposal application failed",
+  publication_failed: "A catalogue publication could not be completed",
+  ownership_transfer_requested: "An ownership transfer was requested",
+  ownership_transfer_cancelled: "An ownership transfer was cancelled",
+  ownership_transfer_completed: "An ownership transfer was accepted and completed",
   published: "A proposal was published",
 };
 const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -52,6 +59,7 @@ export default async function DeveloperNotifications({ searchParams }: {
     {items.length ? <ul className="divide-y divide-line rounded-xl border border-line">{items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
       <div><p className={item.read_at ? "" : "font-semibold"}>{titles[item.event]}</p>
         <p className="text-sm text-muted">{date.format(new Date(item.created_at))} IST · {item.read_at ? "Read" : "Unread"}</p>
+        {item.event.startsWith("ownership_transfer_") && <Link href={`/developer/settings/security?organization=${organization}`} className="text-sm underline">Open organization security</Link>}
         {item.submission_id && <Link href={`/developer/submissions?organization=${organization}`} className="text-sm underline">Open submissions</Link>}
       </div>
       {!item.read_at && <form action={markRead.bind(null, organization, item.id)}>

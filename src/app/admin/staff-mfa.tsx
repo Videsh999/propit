@@ -7,7 +7,7 @@ import styles from "./workspace.module.css";
 
 type Factor = { id: string; setupKey?: string };
 
-export function StaffMfa() {
+export function StaffMfa({ purpose = "access staff tools" }: { purpose?: string } = {}) {
   const router = useRouter();
   const [factor, setFactor] = useState<Factor>();
   const [pending, setPending] = useState(false);
@@ -52,6 +52,7 @@ export function StaffMfa() {
       const { error } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
       if (error) throw error;
       setFactor({ id: factor.id });
+      setMessage("Authenticator verified.");
       router.refresh();
     } catch {
       setMessage("Could not verify that code. Try a fresh code from your authenticator.");
@@ -62,7 +63,7 @@ export function StaffMfa() {
 
   return (
     <>
-      <p>Use a code from your authenticator app to access staff tools.</p>
+      <p>Use a code from your authenticator app to {purpose}.</p>
       {factor ? (
         <form onSubmit={verify} className={styles.form}>
           {factor.setupKey && <p>Add a time-based entry called PropIT in your authenticator and enter this setup key there: <code className={styles.setupKey}>{factor.setupKey}</code></p>}

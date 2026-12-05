@@ -54,6 +54,8 @@ export const catalogSchema = z.object({
     saleableAreaSqft: amount.nullable().optional(), plotAreaSqft: amount.nullable().optional(), balconyAreaSqft: amount.nullable().optional(), terraceAreaSqft: amount.nullable().optional(), floorPlanUrl: url.nullable().optional(),
     bedrooms: count, bathrooms: count, balconies: count, parking: count, floor: z.number().int().min(-10).max(200), totalFloors: count,
     facing: text, furnishing: z.enum(["unfurnished", "semi_furnished", "fully_furnished"]), ageYears: amount, possession: possessionSchema, availabilityDate: text,
+    stockStatus: z.enum(["available","reserved","sold","rented","blocked","under_negotiation","unconfirmed"]).optional(),
+    stockObservedOn: z.iso.date().optional(),
     amenities: strings, images: z.array(z.object({ url, roomTag: text, caption: text.optional(), alt: text.optional(),
       width: count.optional(), height: count.optional(), classification: z.enum(["photograph", "developer_render", "conceptual_illustration"]).optional(),
       assetId: id.optional(), version: count.optional() })).min(0).max(100), description: text,

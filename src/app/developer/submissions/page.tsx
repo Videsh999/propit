@@ -7,18 +7,18 @@ import { submitDeveloperChange } from "../actions";
 import { ProjectProposal } from "../projects/project-proposal";
 
 export const dynamic="force-dynamic";
-type Submission={projectId:string|null;id:string;type:string;status:string;revision:number;submittedBy:string;feedback:string;updatedAt:string;payload:Record<string,unknown>|null;events:Array<{action:string;revision:number;createdAt:string}>};
+type Submission={application:unknown;snapshotId:string|null;projectId:string|null;id:string;type:string;status:string;revision:number;submittedBy:string;feedback:string;updatedAt:string;payload:Record<string,unknown>|null;events:Array<{action:string;revision:number;createdAt:string}>};
 const example={
   project:{name:"Example residential project",locality:"Kokapet",description:"Project description",regulatoryReference:"",propertyType:"apartment",coordinates:{latitude:17.4,longitude:78.3}},
   project_revision:{name:"Example residential project",locality:"Kokapet",description:"Proposed description",regulatoryReference:""},
   company_profile:{brandName:"Example developer",description:"Proposed public company description",website:"https://example.com",operatingCities:["Hyderabad"]},
-  unit:{projectId:"",floorId:"",unitNumber:"A-101",configuration:"2 BHK",carpetArea:{value:1100,unit:"sqft"},builtUpArea:{value:null,unit:"sqft"}},
-  inventory_revision:{projectId:"",unitId:"",source:"Builder inventory",notes:"Availability correction"},
+  unit:{projectId:"",floorId:"",unitNumber:"A-101",configuration:"2 BHK",carpetSqft:1100,originalAreaValue:1100,originalAreaUnit:"sqft"},
+  inventory_revision:{projectId:"",unitId:"",configuration:"3 BHK"},
   price_observation:{projectId:"",unitId:"",price:12000000,currency:"INR",priceBasis:"total",measurementBasis:null,observedOn:"2026-12-05",source:"Builder price list"},
   availability_observation:{projectId:"",unitId:"",availability:"unconfirmed",observedOn:"2026-12-05",source:"Builder inventory"},
-  property_draft:{projectId:"",title:"Example property",price:12000000,currency:"INR",area:{value:1100,measurementType:"carpet",unit:"sqft"}},
-  media:{projectId:"",assetId:"",category:"project_photo",caption:""},
-  document:{projectId:"",assetId:"",category:"project_brochure",reference:""},
+  property_draft:{projectId:"",propertyId:"",areaMeasurementType:"carpet",area:1100,carpetAreaSqft:1100},
+  media:{projectId:"",assetId:"",note:"Request review of this media revision"},
+  document:{projectId:"",assetId:"",note:"Request review of this document revision"},
   import:{type:"units",fileName:"inventory.csv",sourceId:"",rowCount:0},
 } as const;
 const types=Object.keys(example) as Array<keyof typeof example>;
@@ -47,7 +47,7 @@ export default async function DeveloperSubmissionsPage({searchParams}:{searchPar
       <h2 className="text-xl font-semibold">New project proposal</h2>
       <ProjectProposal organization={requested} />
     </section>}
-    <section className="rounded-2xl border border-line bg-paper-raised p-5"><h2 className="text-xl font-semibold">Create a proposed change</h2><p className="mt-2 text-sm text-muted">Submit structured information for staff review. Actual media and document uploads use the separate authorized document and media workflows.</p>
+    <section className="rounded-2xl border border-line bg-paper-raised p-5"><h2 className="text-xl font-semibold">Create a proposed change</h2><p className="mt-2 text-sm text-muted">Submit structured information for staff review. Media and document proposals reference a ready asset already linked to your organization or project. Staff upload and review files through Media Studio.</p>
       <form action={submitDeveloperChange} className="mt-5 grid gap-4"><input type="hidden" name="organization" value={requested}/>
         <label className="grid gap-2 text-sm font-medium">Submission type<select name="kind" className="min-h-11 rounded-xl border border-line bg-paper px-3">{types.map(type=><option key={type} value={type}>{type.replaceAll("_"," ")}</option>)}</select></label>
         <label className="grid gap-2 text-sm font-medium">Proposed values in JSON<textarea required name="payload" rows={14} defaultValue={pretty(example.project)} maxLength={20000} spellCheck={false} className="rounded-xl border border-line bg-paper p-4 font-mono text-xs leading-5"/><span className="font-normal text-muted">Project submissions require a name and locality. Measurement values must state their measurement type and original unit.</span></label>
@@ -55,13 +55,33 @@ export default async function DeveloperSubmissionsPage({searchParams}:{searchPar
       </form>
     </section>
     <section className="overflow-hidden rounded-2xl border border-line bg-paper-raised"><header className="border-b border-line p-5"><h2 className="text-xl font-semibold">Submission history</h2></header>
-      {submissions.length?<ul className="divide-y divide-line">{submissions.map(item=><li key={item.id} className="space-y-2 p-5"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{item.type.replaceAll("_"," ")}</h3><span className="rounded-full bg-paper px-3 py-1 text-sm">{item.status.replaceAll("_"," ")}</span></div><p className="text-xs text-muted">Revision {item.revision} · Updated {dateFormat.format(new Date(item.updatedAt))} · {item.id}</p>{item.feedback&&<p className="rounded-lg bg-paper p-3 text-sm">Staff feedback: {item.feedback}</p>}{item.submittedBy === currentUser && ["project","project_revision"].includes(item.type) && ["draft","changes_requested"].includes(item.status) && item.payload && <details className="py-2">
+      {submissions.length?<ul className="divide-y divide-line">{submissions.map(item=><li key={item.id} className="space-y-2 p-5"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{item.type.replaceAll("_"," ")}</h3><span className="rounded-full bg-paper px-3 py-1 text-sm">{item.status==="approved" ? "Approved · awaiting application" : item.status.replaceAll("_"," ")}</span></div><p className="text-xs text-muted">Revision {item.revision} · Updated {dateFormat.format(new Date(item.updatedAt))} · {item.id}</p>{item.feedback&&<p className="rounded-lg bg-paper p-3 text-sm">Staff feedback: {item.feedback}</p>}{item.submittedBy === currentUser && ["project","project_revision"].includes(item.type) && ["draft","changes_requested"].includes(item.status) && item.payload && <details className="py-2">
       <summary className="cursor-pointer underline">Edit this proposal</summary>
       <ProjectProposal organization={requested} projectId={item.projectId ?? undefined}
         draft={{id:item.id,revision:item.revision,kind:item.type}}
         values={{name:String(item.payload.name ?? ""),locality:String(item.payload.locality ?? ""),
           description:String(item.payload.description ?? ""),regulatoryReference:String(item.payload.regulatoryReference ?? "")}} />
-    </details>}<details><summary className="min-h-10 cursor-pointer content-center text-sm underline">Proposed data and history</summary><pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{pretty(item.payload)}</pre><ol className="mt-3 space-y-1 text-xs text-muted">{item.events.map((event,index)=><li key={`${event.revision}-${index}`}>{event.action.replaceAll("_"," ")} · revision {event.revision} · {dateFormat.format(new Date(event.createdAt))}</li>)}</ol></details></li>)}</ul>:<p className="p-6 text-sm text-muted">No proposed changes yet.</p>}
+    </details>}{item.application != null && <details><summary className="cursor-pointer underline">Applied values</summary>
+      <pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{pretty(item.application)}</pre>
+      {item.snapshotId && <p className="text-sm">Published catalogue snapshot {item.snapshotId}</p>}
+    </details>}
+    {item.submittedBy===currentUser && !["project","project_revision","bulk_inventory"].includes(item.type)
+      && ["draft","changes_requested"].includes(item.status) && item.payload && <details className="py-2">
+        <summary className="cursor-pointer underline">Correct and resubmit proposal</summary>
+        <form action={submitDeveloperChange} className="grid gap-3 py-3">
+          <input type="hidden" name="organization" value={requested}/>
+          <input type="hidden" name="kind" value={item.type}/>
+          <input type="hidden" name="submissionId" value={item.id}/>
+          <input type="hidden" name="revision" value={item.revision}/>
+          <label className="grid gap-1">Revised proposal values<textarea name="payload" defaultValue={pretty(item.payload)}
+            required rows={8} maxLength={20000} className="rounded-lg border border-line bg-paper p-3 font-mono text-xs"/></label>
+          <button className="min-h-11 justify-self-start rounded-lg border border-line px-4">Submit revised proposal</button>
+        </form>
+      </details>}
+    {item.type==="bulk_inventory" && item.status==="changes_requested" && item.projectId && <p>
+      Staff requested changes. <Link className="underline" href={`/developer/inventory?organization=${requested}&project=${item.projectId}`}>Prepare a new validated batch</Link>.
+    </p>}
+    <details><summary className="min-h-10 cursor-pointer content-center text-sm underline">Proposed data and history</summary><pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{pretty(item.payload)}</pre><ol className="mt-3 space-y-1 text-xs text-muted">{item.events.map((event,index)=><li key={`${event.revision}-${index}`}>{event.action.replaceAll("_"," ")} · revision {event.revision} · {dateFormat.format(new Date(event.createdAt))}</li>)}</ol></details></li>)}</ul>:<p className="p-6 text-sm text-muted">No proposed changes yet.</p>}
     </section>
   </main>;
 }

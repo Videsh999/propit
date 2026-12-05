@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useDiscovery } from "@/store/discovery";
 import { POI_CATEGORY_LABEL } from "@/lib/data/pois";
 import {
-  calcEmi, formatArea, formatPrice, formatPriceSqft, formatRent, furnishingLabel,
+  calcEmi, stockLabel, formatArea, formatPrice, formatPriceSqft, formatRent, furnishingLabel,
   possessionLabel, propertyTypeLabel,
 } from "@/lib/format";
 import type { Developer, Locality, NearbyPlace, Project, Property } from "@/types";
@@ -159,6 +159,7 @@ export function PropertyDetail({
               <Spec label="Balconies" value={String(property.balconies)} />
               <Spec label="Total floors" value={String(property.totalFloors)} />
               </>}
+              {property.stockStatus && <Spec label="Inventory" value={stockLabel(property.stockStatus, property.stockObservedOn) ?? ""} />}
               <Spec label="Possession" value={possessionLabel(property.possession)} />
               <Spec label="RERA reference" value={property.reraNumber ?? "Not listed"} />
               {property.deposit != null && (

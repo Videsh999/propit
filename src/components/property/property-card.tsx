@@ -8,7 +8,7 @@ import { Img } from "@/components/ui/img";
 import { QualityBadge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/button";
 import { useDiscovery } from "@/store/discovery";
-import { formatArea, formatPrice, formatPriceSqft, formatRent, possessionLabel, propertyTypeLabel } from "@/lib/format";
+import { formatArea, formatPrice, formatPriceSqft, formatRent, stockLabel, possessionLabel, propertyTypeLabel } from "@/lib/format";
 import { fitLabel } from "@/lib/scoring/fit";
 import type { ScoredProperty } from "@/types";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,7 @@ export function PropertyCard({
   const isSaved = savedIds.includes(property.id);
   const hasAnchors = property.fitBreakdown.length > 0;
   const fit = fitLabel(property.fitScore);
+  const stock = stockLabel(property.stockStatus, property.stockObservedOn);
   const projectContext = [project?.name === property.title ? undefined : project?.name, project?.developerName].filter(Boolean).join(" · ");
 
   function showOnMap() {
@@ -103,6 +104,7 @@ export function PropertyCard({
             <span className="tnum text-[12px] text-faint">{formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)}</span>
           </div>
 
+          {stock && <p className="mt-1 text-xs text-muted">{stock}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
             {property.bedrooms > 0 && (
               <span className="inline-flex items-center gap-1">

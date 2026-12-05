@@ -213,6 +213,8 @@ export interface Property {
   ageYears: number;
   possession: PossessionStatus;
   availabilityDate: string;
+  stockStatus?: "available" | "reserved" | "sold" | "rented" | "blocked" | "under_negotiation" | "unconfirmed";
+  stockObservedOn?: string;
 
   amenities: string[];
   images: PropertyImage[];

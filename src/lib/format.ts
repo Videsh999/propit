@@ -91,3 +91,15 @@ export function calcEmi(principal: number, annualRatePct: number, years: number)
   if (r === 0) return principal / n;
   return (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
 }
+
+/** Public stock labels use India calendar dates, including when a cached snapshot ages. */
+export function stockLabel(status?: string, observedOn?: string, now = Date.now()): string | null {
+  if (!status) return null;
+  const day = 86_400_000;
+  const localDate = Math.floor((now + 19_800_000) / day);
+  const observedDate = observedOn ? Date.parse(observedOn) / day : NaN;
+  if (!Number.isFinite(observedDate) || observedDate > localDate || localDate - observedDate > 30 || status === "unconfirmed") {
+    return "Availability unconfirmed";
+  }
+  return `${status.charAt(0).toUpperCase()}${status.slice(1).replaceAll("_"," ")} · updated ${observedOn}`;
+}

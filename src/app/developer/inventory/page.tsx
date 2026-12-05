@@ -6,6 +6,7 @@ import { formatArea, formatPrice } from "@/lib/format";
 import { availabilityOptions } from "@/lib/operations/inventory-schema";
 import { serverDatabase } from "@/lib/supabase/server";
 import { submitDeveloperChange } from "../actions";
+import { BulkEditor } from "./bulk-editor";
 
 export const metadata = { title: "Developer inventory", robots: { index: false, follow: false } };
 
@@ -13,9 +14,10 @@ type Observation = { asking_price: number | null; observed_on: string | null; so
 type Unit = Observation & {
   id: string; unit_number: string; configuration: string; floor_number: number | null; tower: string | null;
   carpet_sqft: number; built_up_sqft: number | null; saleable_sqft: number | null; freshness: string;
+  price_on?:string|null; basis?:string; measurement_basis?:string|null; reported_price?:number|null; price_source?:string|null;
   pending: number; history: (Observation & { id: number })[];
 };
-type Inventory = { projectName: string; canPrice: boolean; canAvailability: boolean; towers: string[]; units: Unit[] };
+type Inventory = { projectName: string; canPrice: boolean; canAvailability: boolean; canMetadata:boolean; towers: string[]; units: Unit[] };
 const field = "min-h-11 rounded-lg border border-line bg-paper px-3";
 const basis = ["carpet", "built_up", "saleable", "super_built_up", "plot"] as const;
 const label = (value: string) => value.replaceAll("_", " ");
@@ -91,6 +93,7 @@ export default async function DeveloperInventoryPage({ searchParams }: {
   return <main className="mx-auto max-w-7xl space-y-5 px-5 py-10">
     <Link className="underline" href={`/developer/projects/${project}?organization=${organization}`}>← {inventory.projectName}</Link>
     <h1 className="text-3xl font-semibold">Inventory</h1>
+    {(inventory.canPrice || inventory.canAvailability) && <Link className="inline-block underline" href={`/developer/imports?organization=${organization}&project=${project}`}>Import CSV observations</Link>}
     <form className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
       <input type="hidden" name="organization" value={organization} /><input type="hidden" name="project" value={project} />
       <label className="grid gap-1">Unit or configuration<input className={field} name="q" maxLength={100} defaultValue={filters.q} /></label>
@@ -117,17 +120,23 @@ export default async function DeveloperInventoryPage({ searchParams }: {
       <button className={`${field} self-end`}>Apply filters</button>
     </form>
 
+    {inventory.units.length > 0 && (inventory.canPrice || inventory.canAvailability || inventory.canMetadata) && <BulkEditor
+      key={pageUrl(page)} organization={organization} project={project} units={inventory.units.slice(0,25)}
+      canPrice={inventory.canPrice} canAvailability={inventory.canAvailability} canMetadata={inventory.canMetadata} filters={filters} />}
     {inventory.units.length ? <div className="overflow-x-auto rounded-2xl border border-line">
       <table className="w-full text-left text-sm">
         <thead><tr>{["Unit", "Area (sq ft)", "Recorded asking price", "Availability", "History and proposals"].map(heading =>
           <th key={heading} className="p-3" scope="col">{heading}</th>)}</tr></thead>
         <tbody>{inventory.units.slice(0, 25).map(unit => <tr key={unit.id} className="border-t border-line align-top">
           <td className="p-3"><strong>{unit.unit_number}</strong><p>{unit.configuration}</p>
+            <details><summary className="cursor-pointer underline">Unit ID</summary><code className="break-all text-xs">{unit.id}</code></details>
             <p>{[unit.tower, unit.floor_number !== null && `Floor ${unit.floor_number}`].filter(Boolean).join(" · ")}</p></td>
           <td className="p-3"><p>Carpet {formatArea(unit.carpet_sqft)}</p>
             {unit.built_up_sqft !== null && <p>Built-up {formatArea(unit.built_up_sqft)}</p>}
             {unit.saleable_sqft !== null && <p>Saleable {formatArea(unit.saleable_sqft)}</p>}</td>
-          <td className="p-3">{unit.asking_price === null ? "No price recorded" : `${formatPrice(unit.asking_price, { compact: false })} total`}</td>
+          <td className="p-3">{unit.asking_price === null ? "No price recorded" : `${formatPrice(unit.asking_price, { compact: false })} total`}
+          {unit.basis === "per_sqft" && unit.reported_price != null && <p>{formatPrice(unit.reported_price,{compact:false})} per sq ft · {label(unit.measurement_basis ?? "")}</p>}
+          {unit.price_on && <p>{unit.price_on} · {unit.price_source}</p>}</td>
           <td className="p-3"><p>{label(unit.availability)} · {unit.freshness}</p><p>{unit.observed_on ?? "No observation"}</p><p className="break-words">{unit.source}</p></td>
           <td className="min-w-56 p-3"><p>{unit.pending} pending</p>
             {unit.history.length > 0 && <details><summary className="cursor-pointer underline">Recent observations</summary>
