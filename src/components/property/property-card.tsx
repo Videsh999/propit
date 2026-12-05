@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Bath, BedDouble, Car, Heart, MapPin } from "lucide-react";
 import { CompareToggle } from "@/components/compare/compare-toggle";
-import { useCustomer } from "@/components/auth/auth-provider";
 import { Img } from "@/components/ui/img";
 import { QualityBadge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/button";
@@ -17,22 +16,23 @@ export function PropertyCard({
   property,
   localityName,
   project,
+  sample,
   compact = false,
 }: {
   property: ScoredProperty;
   localityName?: string;
   project?: { name: string; developerName?: string };
+  sample: boolean;
   compact?: boolean;
 }) {
   const { hover, select, hoveredPropertyId, selectedPropertyId, toggleSaved, savedIds, flyTo, viewMode, setViewMode } =
     useDiscovery();
   const isHovered = hoveredPropertyId === property.id;
-  const { production } = useCustomer();
   const isSelected = selectedPropertyId === property.id;
   const isSaved = savedIds.includes(property.id);
   const hasAnchors = property.fitBreakdown.length > 0;
   const fit = fitLabel(property.fitScore);
-  const stock = stockLabel(property.stockStatus, property.stockObservedOn);
+  const stock = sample ? null : stockLabel(property.stockStatus, property.stockObservedOn);
   const projectContext = [project?.name === property.title ? undefined : project?.name, project?.developerName].filter(Boolean).join(" · ");
 
   function showOnMap() {
@@ -41,10 +41,10 @@ export function PropertyCard({
     flyTo(property.location, 15.2, -180);
   }
 
-  const priceLabel =
-    property.listingType === "rent" && property.rentMonthly
-      ? formatRent(property.rentMonthly)
-      : formatPrice(property.price);
+  const isSale = property.listingType === "buy";
+  const priceLabel = isSale
+    ? property.price > 0 ? formatPrice(property.price) : "Price on request"
+    : property.rentMonthly ? formatRent(property.rentMonthly) : "Rent on request";
 
   return (
     <article
@@ -101,7 +101,8 @@ export function PropertyCard({
 
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <span className="tnum text-[17px] font-semibold tracking-tight text-ink">{priceLabel}</span>
-            <span className="tnum text-[12px] text-faint">{formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)}</span>
+            {isSale && property.pricePerSqft > 0 && property.pricePerSqftBasis !== "legacy_unknown" &&
+              <span className="tnum text-[12px] text-faint">{formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)}</span>}
           </div>
 
           {stock && <p className="mt-1 text-xs text-muted">{stock}</p>}
@@ -126,7 +127,8 @@ export function PropertyCard({
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {production && <QualityBadge quality={property.dataQuality} />}
+            {sample ? <span className="rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted">Demo listing</span>
+              : <QualityBadge quality={property.dataQuality} />}
             <span className="text-xs text-muted">{possessionLabel(property.possession)}</span>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1">

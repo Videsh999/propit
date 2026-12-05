@@ -9,6 +9,7 @@ import { AnchorsPanel } from "@/components/anchors/anchors-panel";
 import { LocalityPanel } from "@/components/locality/locality-panel";
 import { PropertyPreview } from "@/components/property/property-preview";
 import { PropertyCard } from "@/components/property/property-card";
+import { LocalityBreakdown } from "@/components/property/locality-breakdown";
 import { FilterBar } from "@/components/filters/filter-bar";
 import { LocalityFilter } from "@/components/filters/locality-filter";
 import { PropertyCardSkeleton } from "@/components/ui/skeleton";
@@ -41,10 +42,12 @@ export function DiscoveryView({
   localities,
   pois,
   projects,
+  sample,
 }: {
   localities: LocalityLite[];
   pois: Poi[];
   projects: { id: string; slug: string; name: string; localityId: string; lat: number; lng: number; priceMin: number; developerName?: string }[];
+  sample: boolean;
 }) {
   const {
     setBounds, viewMode, anchors, filters, select,
@@ -94,14 +97,14 @@ export function DiscoveryView({
         <FilterBar />
       </div>
       <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-        <p className="text-[13px] text-muted">
+        <p role="status" className="text-[13px] text-muted">
           {isLoading ? (
             <span className="text-faint">Searching…</span>
           ) : (
             <>
               <span className="tnum font-semibold text-ink">{formatCount(data?.total ?? 0)}</span>{" "}
               {data?.total === 1 ? "home" : "homes"}
-              {selectedLocalities.length > 0 && <span> in {selectedLocalities.map(locality => locality.name).join(", ")}</span>}
+              {focusedLocality && <span> in {focusedLocality.name}</span>}
               {anchors.length > 0 && <span className="text-faint"> in your zone</span>}
             </>
           )}
@@ -152,6 +155,11 @@ export function DiscoveryView({
 
   const resultsList = (
     <>
+      {!isLoading && !isError && data && selectedLocalities.length > 1 && (
+        <div className="border-b border-line px-4 py-3">
+          <LocalityBreakdown localities={selectedLocalities} counts={data.localityCounts} />
+        </div>
+      )}
       {isLoading && Array.from({ length: 5 }).map((_, i) => <PropertyCardSkeleton key={i} />)}
 
       {isError && (
@@ -165,7 +173,7 @@ export function DiscoveryView({
       {!isLoading && !isError && (data?.items.length ?? 0) === 0 && <EmptyState />}
 
       {data?.items.map((p) => (
-        <PropertyCard key={p.id} property={p} localityName={localityById.get(p.localityId)}
+        <PropertyCard key={p.id} property={p} sample={sample} localityName={localityById.get(p.localityId)}
           project={p.projectId ? projectById.get(p.projectId) : undefined} />
       ))}
 
@@ -203,7 +211,7 @@ export function DiscoveryView({
         <AnchorsPanel />
       </AnimatePresence>
       <AnimatePresence>{!isMobile && selectedPropertyId && (
-        <PropertyPreview key={selectedPropertyId} error={preview.isError} onRetry={() => void preview.refetch()} />
+        <PropertyPreview key={selectedPropertyId} sample={sample} error={preview.isError} onRetry={() => void preview.refetch()} />
       )}</AnimatePresence>
 
       {radius && (
@@ -230,7 +238,7 @@ export function DiscoveryView({
         <div className="relative min-h-0 flex-1 overflow-hidden">{mapPane}</div>
 
         <AnimatePresence>
-          {selectedPropertyId && <PropertyPreview key={selectedPropertyId} error={preview.isError} onRetry={() => void preview.refetch()}
+          {selectedPropertyId && <PropertyPreview key={selectedPropertyId} sample={sample} error={preview.isError} onRetry={() => void preview.refetch()}
             className="fixed bottom-[calc(12vh+12px)] z-[41] max-h-[calc(88vh-96px)]" />}
         </AnimatePresence>
         <BottomSheet

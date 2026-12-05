@@ -13,9 +13,9 @@ import { fitLabel } from "@/lib/scoring/fit";
 import { cn } from "@/lib/utils";
 
 /** Floating preview that animates out of the marker, not a modal over the page. */
-export function PropertyPreview({ className, error = false, onRetry }: {
-  className?: string; error?: boolean; onRetry?: () => void;
-} = {}) {
+export function PropertyPreview({ className, error = false, onRetry, sample }: {
+  className?: string; error?: boolean; onRetry?: () => void; sample: boolean;
+}) {
   const { previewProperty, select, toggleSaved, savedIds, setAssistantOpen } = useDiscovery();
   const p = previewProperty;
   const panelClass = cn(
@@ -97,7 +97,8 @@ export function PropertyPreview({ className, error = false, onRetry }: {
           </div>
 
           <div className="mt-2 flex items-center gap-2">
-            <QualityBadge quality={p.dataQuality} />
+            {sample ? <span className="rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted">Demo listing</span>
+              : <QualityBadge quality={p.dataQuality} />}
             <span className="text-[11px] text-faint">{possessionLabel(p.possession)}</span>
           </div>
 

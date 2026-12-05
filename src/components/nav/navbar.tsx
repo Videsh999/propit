@@ -45,7 +45,7 @@ export function Navbar({ sampleCatalog = false }: { sampleCatalog?: boolean }) {
     >
       {sampleCatalog && !pathname.startsWith("/admin") && (
         <aside data-catalog-notice aria-label="Sample inventory" className="flex h-8 items-center justify-center border-b border-line bg-paper px-3 text-center text-[11px] font-semibold text-muted sm:text-xs">
-          Demo properties · Sample prices and availability
+          Demo properties · Illustrative photos, prices and availability
         </aside>
       )}
       <nav aria-label="Main" className="mx-auto flex h-[72px] max-w-[var(--layout-max)] items-center gap-2 px-[var(--layout-gutter)] xl:gap-7">

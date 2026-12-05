@@ -42,7 +42,7 @@ export default async function SearchPage() {
       <Suspense fallback={null}>
         <SearchUrlSync />
       </Suspense>
-      <DiscoveryView localities={localities} pois={pois} projects={projects} />
+      <DiscoveryView localities={localities} pois={pois} projects={projects} sample={store.source === "sample"} />
     </main>
   );
 }

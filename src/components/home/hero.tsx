@@ -2,22 +2,22 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Bath, BedDouble, ChevronDown, Grid2X2, Heart, MapPin, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, Grid2X2, Heart, MapPin, SlidersHorizontal } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { AnchorsPanel } from "@/components/anchors/anchors-panel";
 import { FilterBar } from "@/components/filters/filter-bar";
 import { LocalityFilter } from "@/components/filters/locality-filter";
 import { LocalityPanel } from "@/components/locality/locality-panel";
 import { PropertyPreview } from "@/components/property/property-preview";
+import { LocalityBreakdown } from "@/components/property/locality-breakdown";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { Img } from "@/components/ui/img";
-import { useCustomer } from "@/components/auth/auth-provider";
 import { QualityBadge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/button";
 import { activeFilterCount } from "@/lib/data/filters";
-import { formatArea, formatCount, formatPrice, formatRent, possessionLabel, propertyTypeLabel } from "@/lib/format";
+import { formatArea, formatCount, formatPrice, formatPriceSqft, formatRent, possessionLabel, propertyTypeLabel } from "@/lib/format";
 import { BudgetMeter } from "@/components/filters/budget-meter";
 import { AMENITIES } from "@/lib/data/developers";
 import { selectSearchLocalities } from "@/lib/map/select-localities";
@@ -39,10 +39,11 @@ type LocalityLite = Pick<Locality, "slug" | "name" | "center" | "boundary" | "av
 const EMPTY_POINTS: PropertiesResponse["points"] = [];
 const SORTS = [["relevance", "Most relevant"], ["fit", "Best fit"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["area_desc", "Largest first"], ["newest", "Newest"]] as const;
 
-export function Hero({ localities, mapProjects, initialResults, prime, projects, children }: {
+export function Hero({ localities, mapProjects, initialResults, sample, prime, projects, children }: {
   localities: LocalityLite[];
   mapProjects: (MapProject & { localityId: string; developerName?: string })[];
   initialResults: PropertiesResponse;
+  sample: boolean;
   prime: ReactNode;
   projects: ReactNode;
   children?: ReactNode;
@@ -179,7 +180,7 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
           <AnimatePresence><AnchorsPanel /></AnimatePresence>
           <AnimatePresence>
             {selectedPropertyId && (
-              <PropertyPreview key={selectedPropertyId} error={preview.isError} onRetry={() => void preview.refetch()}
+              <PropertyPreview key={selectedPropertyId} sample={sample} error={preview.isError} onRetry={() => void preview.refetch()}
                 className="bottom-[76px] max-h-[min(480px,calc(100%-88px))] max-sm:fixed max-sm:max-h-[calc(100dvh-156px)] [@media(max-height:570px)]:fixed [@media(max-height:570px)]:max-h-[calc(100dvh-156px)]" />
             )}
           </AnimatePresence>
@@ -191,7 +192,7 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
       <div className={styles.explore}>
         <section id="explore" aria-labelledby="explore-title">
           <div className={styles.sectionHeader}>
-            <div><p className={styles.sectionEyebrow}>Make room for what’s next</p><h2 id="explore-title">{filters.listingType === "buy" ? "Homes for sale." : "Homes for rent."}</h2></div>
+            <h2 id="explore-title">{filters.listingType === "buy" ? "Homes for sale" : "Homes for rent"}</h2>
             <Link href={searchHref} className={styles.textLink}>Explore all homes</Link>
           </div>
           <div className={styles.resultOptions} role="group" aria-label="Property browsing options">
@@ -201,13 +202,16 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
             </div>
           </div>
           <p className={styles.resultsSummary} role="status">{mapCount}{selectedNames.length ? ` in ${selectedNames.join(", ")}` : " across Hyderabad"} · {updating ? "Refreshing properties" : `Showing ${results?.items.length ?? 0} ${results?.items.length === 1 ? "property" : "properties"}`}</p>
+          {!updating && !isError && results && filters.localitySlugs.length > 1 && (
+            <div className="mb-5"><LocalityBreakdown localities={mapLocalities} counts={results.localityCounts} /></div>
+          )}
           <div className={styles.results} aria-busy={updating}>
             {isError ? (
               <div className={styles.empty}>Couldn’t refresh homes. <button onClick={() => refetch()}>Try again</button></div>
             ) : results?.items.length === 0 ? (
               <div className={styles.empty}>No homes match this search. <button onClick={resetBrowsing}>Clear filters</button></div>
             ) : results?.items.map((property) => (
-              <HomeCard key={property.id} property={property} project={property.projectId ? projectById.get(property.projectId) : undefined} />
+              <HomeCard key={property.id} property={property} sample={sample} project={property.projectId ? projectById.get(property.projectId) : undefined} />
             ))}
           </div>
         </section>
@@ -218,22 +222,44 @@ export function Hero({ localities, mapProjects, initialResults, prime, projects,
     </div>
   );
 }
-function HomeCard({ property, project }: { property: ScoredProperty; project?: { name: string; developerName?: string } }) {
-  const { production } = useCustomer();
+function HomeCard({ property, project, sample }: {
+  property: ScoredProperty;
+  project?: { name: string; developerName?: string };
+  sample: boolean;
+}) {
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photoCount = property.images.length;
+  const currentIndex = photoCount ? photoIndex % photoCount : 0;
+  const photo = property.images[currentIndex];
   const isSaved = useDiscovery(state => state.savedIds.includes(property.id));
   const toggleSaved = useDiscovery(state => state.toggleSaved);
-  const price = property.listingType === "rent" ? property.rentMonthly == null ? "Rent on request" : formatRent(property.rentMonthly) : formatPrice(property.price);
+  const isSale = property.listingType === "buy";
+  const price = isSale
+    ? property.price > 0 ? formatPrice(property.price) : "Price on request"
+    : property.rentMonthly ? formatRent(property.rentMonthly) : "Rent on request";
+  const rate = isSale && property.pricePerSqft > 0 && property.pricePerSqftBasis !== "legacy_unknown"
+    ? formatPriceSqft(property.pricePerSqft, property.pricePerSqftBasis)
+    : null;
   const isPlot = property.propertyType === "plot";
   const amenities = property.amenities.map((slug) => AMENITIES.find((amenity) => amenity.slug === slug)?.name ?? slug);
   return (
-    <article className="relative">
-      <Link href={`/property/${property.slug}`} className={styles.card}>
+    <article className={styles.card}>
         <div className={styles.cardVisual}>
-          <Img src={property.images[0]?.url ?? ""} alt="" className={styles.cardImage} sizes="(max-width: 640px) 95vw, (max-width: 900px) 48vw, 32vw" />
-          <span className={styles.cardBadge}>{property.listingType === "buy" ? "For sale" : "For rent"}</span>
+          <Img key={photo?.url} src={photo?.url ?? ""} alt={photo?.alt ?? (sample && photo ? "Illustrative property photo" : photo?.roomTag ?? "")} className={styles.cardImage} sizes="(max-width: 640px) 95vw, (max-width: 900px) 48vw, 32vw" />
+          {sample && <span className={styles.cardBadge}>Demo listing</span>}
+          {photoCount > 1 && (
+            <div className={styles.photoControls} role="group" aria-label={`Photos for ${property.title}`}>
+              <button type="button" onClick={() => setPhotoIndex((currentIndex + photoCount - 1) % photoCount)} aria-label="Previous photo"><ChevronLeft size={15} aria-hidden="true" /></button>
+              <span className="tnum" role="status" aria-label={`Photo ${currentIndex + 1} of ${photoCount}`}>{currentIndex + 1}/{photoCount}</span>
+              <button type="button" onClick={() => setPhotoIndex((currentIndex + 1) % photoCount)} aria-label="Next photo"><ChevronRight size={15} aria-hidden="true" /></button>
+            </div>
+          )}
         </div>
         <div className={styles.cardBody}>
-          <strong className="tnum">{price}</strong>
+          <div className={styles.cardPricing}>
+            <strong className="tnum">{price}</strong>
+            {rate && <span className="tnum">{rate}</span>}
+          </div>
           <h3 className={styles.cardTitle}>{property.title}</h3>
           <p className={styles.address}>{property.address}</p>
           {project && <p className={styles.address}>{[project.name, project.developerName].filter(Boolean).join(" · ")}</p>}
@@ -249,14 +275,15 @@ function HomeCard({ property, project }: { property: ScoredProperty; project?: {
           </dl>
           <div className={styles.cardStatus}>
             <span>{possessionLabel(property.possession)}</span>
-            {production && <QualityBadge quality={property.dataQuality} />}
+            {!sample && <QualityBadge quality={property.dataQuality} />}
             {property.fitBreakdown.length > 0 && <span className="tnum">Lifestyle fit {property.fitScore}/100</span>}
           </div>
           {amenities.length > 0 && <p className={styles.cardAmenities}>{amenities.slice(0, 2).join(" · ")}{amenities.length > 2 && ` · +${amenities.length - 2} more`}</p>}
-          <span className={styles.cardDetailsLink}>View property details</span>
+          <Link href={`/property/${property.slug}`} className={styles.cardDetailsLink} aria-label={`View details for ${property.title}`}>
+            View property details <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
         </div>
-      </Link>
-      <div className="absolute right-2 top-2 flex gap-1.5">
+      <div className="absolute right-2 top-2 z-[2] flex gap-1.5">
         <IconButton aria-label={isSaved ? "Remove from saved" : "Save this home"} aria-pressed={isSaved} onClick={() => toggleSaved(property.id)}>
           <Heart size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />
         </IconButton>

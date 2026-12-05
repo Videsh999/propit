@@ -33,7 +33,7 @@ export default async function HomePage() {
   const prime = (
     <section key="prime-localities" className={styles.catalogue} aria-labelledby="prime-title">
       <div className={styles.sectionHeader}>
-        <div><p className={styles.sectionEyebrow}>A city of possibilities</p><h2 id="prime-title">Prime localities.</h2></div>
+        <h2 id="prime-title">Popular localities</h2>
         <Link className={styles.textLink} href="/localities">Explore localities</Link>
       </div>
       <ul className={styles.localityRail}>
@@ -59,7 +59,7 @@ export default async function HomePage() {
   const projects = (
     <section key="projects" className={styles.catalogue} aria-labelledby="projects-title">
       <div className={styles.sectionHeader}>
-        <div><p className={styles.sectionEyebrow}>The next chapter of Hyderabad</p><h2 id="projects-title">Projects in Hyderabad.</h2></div>
+        <h2 id="projects-title">Projects in Hyderabad</h2>
         <Link className={styles.textLink} href="/projects">Explore projects</Link>
       </div>
       <ul className={styles.projectRail}>
@@ -99,6 +99,7 @@ export default async function HomePage() {
         No homes are published yet. You can still explore the Hyderabad map and use the property tools.
       </p>}
       <Hero localities={localities} mapProjects={mapProjects} initialResults={{ total, items, points, contextPoints, localityCounts }}
+        sample={getStore().source === "sample"}
         prime={inventory.length > 0 ? prime : null} projects={catalogueProjects.length > 0 ? projects : null}>
         {directory}
         <section className="mt-12 grid gap-4 rounded-lg border border-line bg-raised p-6 sm:mt-16 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8" aria-labelledby="evidence-heading">
