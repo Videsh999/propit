@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ClipboardCheck, Database, History, ShieldCheck } from "lucide-react";
+import { Building, ClipboardCheck, Database, History, ShieldCheck, Users } from "lucide-react";
 import { authPageHref } from "@/lib/auth/email-link";
 import { isDemoDeployment } from "@/lib/deployment";
 import {
@@ -14,6 +14,7 @@ import { ReviewForm } from "./review-form";
 import { StaffMfa } from "./staff-mfa";
 import styles from "./workspace.module.css";
 import { StatusBadge } from "@/components/ui/badge";
+import { CatalogWorkspace } from "./catalog-workspace";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Command Center", robots: { index: false, follow: false } };
@@ -59,7 +60,9 @@ function Gate({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Shell({ staff, active, children }: { staff: StaffAccess; active: WorkspaceView; children: ReactNode }) {
+function Shell({ staff, active, children }: {
+  staff: StaffAccess; active: WorkspaceView | "developers" | "projects"; children: ReactNode;
+}) {
   return (
     <main className={styles.shell} data-staff-workspace>
       <aside className={styles.sidebar}>
@@ -68,6 +71,14 @@ function Shell({ staff, active, children }: { staff: StaffAccess; active: Worksp
           <div><strong>PropIT</strong><span>Command Center</span></div>
         </div>
         <nav aria-label="Staff workspace">
+          {staff.permissions.includes("catalog.read") && <>
+            <Link href="/admin?view=developers" aria-current={active === "developers" ? "page" : undefined}>
+              <Users aria-hidden="true" size={18} />Developers
+            </Link>
+            <Link href="/admin?view=projects" aria-current={active === "projects" ? "page" : undefined}>
+              <Building aria-hidden="true" size={18} />Projects
+            </Link>
+          </>}
           {views.filter(view => staff.permissions.includes(view.permission)).map(view => {
             const Icon = icons[view.key];
             return <Link key={view.key} href={workspaceHref(view.key)} aria-current={active === view.key ? "page" : undefined}>
@@ -120,6 +131,16 @@ export default async function AdminPage({ searchParams }: {
 
   const params = await searchParams;
   const permitted = views.filter(view => session.staff.permissions.includes(view.permission));
+  const catalogView = params.view === "projects" || params.view === "developers"
+    ? params.view : params.view === undefined && !permitted.length ? "developers" : null;
+  if (catalogView && session.staff.permissions.includes("catalog.read")) {
+    const projects = catalogView === "projects";
+    const title = projects ? "Projects" : "Developers";
+    return <Shell staff={session.staff} active={catalogView}>
+      <header className={styles.header}><p>Command Center / {title}</p><h1>{title}</h1></header>
+      <CatalogWorkspace session={session} kind={projects ? "project" : "developer"} params={params} />
+    </Shell>;
+  }
   const selected = permitted.find(view => view.key === params.view) ?? permitted[0];
   if (!selected) return <Gate title="No workspace permissions"><p>Ask your operations administrator to check your role.</p></Gate>;
 

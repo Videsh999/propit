@@ -8,6 +8,7 @@
  * gate a deploy.
  */
 const BASE = process.env.SMOKE_BASE ?? "http://localhost:3000";
+const authConfigured = process.env.SMOKE_AUTH_CONFIGURED === "1";
 let failures = 0;
 
 const pass = (msg) => console.log(`  ✓ ${msg}`);
@@ -258,12 +259,19 @@ const pages = [
   ["/map-check", "PropIT"],
   ["/localities", "Kokapet"],
   ["/locality/kokapet", "PropIT estimate"],
-  ["/sell", "Put it exactly where it is"],
+  ["/sell", authConfigured ? "List your property." : "Put it exactly where it is"],
   ["/about", "verified"],
   ["/profile", "Everything you"],
   ["/login", "Welcome home."],
   ["/signup", "Make yourself at home."],
   ["/compare", "PropIT"],
+  ["/tools", "Property financial tools"],
+  ["/tools/emi", "Home loan EMI"],
+  ["/tools/buy-vs-rent", "Buy versus rent"],
+  ["/tools/affordability", "Home affordability calculator"],
+  ["/tools/ownership-cost", "Acquisition cost calculator"],
+  ["/tools/rental-yield", "Rental yield calculator"],
+  ["/intelligence/decision-lab", "Decision Lab"],
   ["/sitemap.xml", "locality/kokapet"],
   ["/robots.txt", "Disallow: /"],
 ];
@@ -271,6 +279,15 @@ for (const [path, needle] of pages) {
   const r = await fetch(BASE + path);
   const html = await r.text();
   expect(r.status === 200 && html.includes(needle), `${path} renders`);
+}
+for (const [path, heading] of [
+  ["/admin", authConfigured ? "Sign in to Command Center" : "Staff sign-in needs a Supabase connection"],
+  ["/developer", authConfigured ? "Sign in with an account assigned" : "developer portal is unavailable"],
+]) {
+  const response = await fetch(BASE + path);
+  const html = await response.text();
+  expect(response.ok && html.includes(heading) && response.headers.get("cache-control")?.includes("no-store")
+    && response.headers.get("x-robots-tag")?.includes("noindex"), `${path} renders a private access gate`);
 }
 const projectHtml = await (await fetch(BASE + "/project/verdant-sanctuary")).text();
 for (const section of ["Community buzz", "Floor plans", "Specifications", "Brochure", "Developer"]) expect(projectHtml.includes(section), `project section: ${section}`);

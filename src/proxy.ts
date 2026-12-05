@@ -19,9 +19,10 @@ export async function proxy(request: NextRequest) {
   forwarded.set("Content-Security-Policy", policy);
   const demo = isDemoDeployment();
   const customerRoute = /^\/(?:auth(?:\/|$)|api\/(?:account(?:\/|$)|meetings(?:\/|$)|listings(?:\/|$)))/.test(request.nextUrl.pathname);
+  const portalRoute = /^\/developer(?:\/projects)?\/?$/.test(request.nextUrl.pathname);
   const staffRoute = /^\/admin(?:\/|$)/.test(request.nextUrl.pathname);
   let response = NextResponse.next({ request: { headers: forwarded } });
-  if (demo && staffRoute) {
+  if (demo && (staffRoute || portalRoute)) {
     response = NextResponse.json({ error: "Page unavailable." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   } else if (demo && customerRoute) {
     response = NextResponse.json({ error: "Accounts and enquiries are unavailable in this demo.", code: "demo_unavailable" }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
@@ -49,8 +50,8 @@ export async function proxy(request: NextRequest) {
   }
   response.headers.set("Content-Security-Policy", policy);
   if (documentReader) response.headers.set("X-Frame-Options", "SAMEORIGIN");
-  if (staffRoute) response.headers.set("Cache-Control", "private, no-store");
-  if (staffRoute || !isProductionDeployment()) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (staffRoute || portalRoute) response.headers.set("Cache-Control", "private, no-store");
+  if (staffRoute || portalRoute || !isProductionDeployment()) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 

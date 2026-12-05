@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { inventorySchema } from "../src/lib/operations/inventory-schema";
+import { catalogSchema, parseCatalogForm, type CatalogKind, type CatalogOperation } from "../src/lib/operations/catalog-schema";
+
+test("catalogue records require MFA, independent review and current revisions", async () => {
+  const db = new PGlite();
+  const actor = Object.fromEntries(["manager", "reviewer", "operator", "super", "customer", "developer"].map(
+    (key, index) => [key, `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`],
+  ));
+  const newDeveloper = { name: "Demonstration Builder", legalName: "Demonstration Builder LLP", website: "https://example.com" };
+
+  async function session(user: string, aal = "aal2") {
+    await db.exec("reset role; set role authenticated");
+    await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: user, aal })]);
+  }
+  async function write(kind: CatalogKind, operation: CatalogOperation, id: string | null, revision: number | null, fields?: object) {
+    const rows = await db.query<{ id: string }>("select public.admin_catalog_write($1,$2,$3,$4,$5) as id",
+      [kind, operation, id, revision, fields ? JSON.stringify(fields) : null]);
+    return rows.rows[0].id;
+  }
+  async function read(kind: CatalogKind, id: string | null = null) {
+    const rows = await db.query<{ data: unknown }>("select public.admin_catalog_read($1,$2,0) as data", [kind, id]);
+    return catalogSchema.parse(rows.rows[0].data);
+  }
+
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role bypassrls;
+      create schema auth;
+      create table auth.users(id uuid primary key);
+      create function auth.jwt() returns jsonb language sql stable
+      as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
+      create function auth.uid() returns uuid language sql stable
+      as $$ select (auth.jwt()->>'sub')::uuid $$;
+      grant usage on schema auth to authenticated;
+    `);
+    const migrations = new URL("../supabase/migrations/", import.meta.url);
+    for (const name of (await readdir(migrations)).sort().filter(name => name.endsWith(".sql"))) {
+      await db.exec(await readFile(new URL(name, migrations), "utf8"));
+    }
+    for (const user of Object.values(actor)) await db.query("insert into auth.users values ($1)", [user]);
+    await db.query(`insert into propit_ops.staff_assignments (user_id,role)
+      values ($1,'property_manager'),($2,'verification_officer'),($3,'operations_administrator'),($4,'super_administrator')`,
+      [actor.manager, actor.reviewer, actor.operator, actor.super]);
+
+    await db.exec("set role anon");
+    await assert.rejects(read("developer"), { code: "42501" });
+    for (const user of [actor.customer, actor.developer]) {
+      await session(user);
+      await assert.rejects(read("project"), { code: "42501" });
+      await assert.rejects(write("developer", "create", null, null, newDeveloper), { code: "42501" });
+    }
+
+    await session(actor.manager, "aal1");
+    await assert.rejects(read("developer"), { code: "42501" });
+    await assert.rejects(write("developer", "create", null, null, newDeveloper), { code: "42501" });
+    await session(actor.manager);
+    const developer = await write("developer", "create", null, null, newDeveloper);
+    assert.equal((await read("developer", developer)).records[0].status, "draft");
+    await assert.rejects(write("developer", "create", null, null, { ...newDeveloper, legalName: newDeveloper.legalName.toUpperCase() }), { code: "23505" });
+    await write("developer", "edit", developer, 1, { ...newDeveloper, name: "Demo Builder Revised" });
+    await assert.rejects(write("developer", "edit", developer, 1, newDeveloper), { code: "P0004" });
+    await write("developer", "submit", developer, 2);
+    await assert.rejects(write("developer", "approve", developer, 3), { code: "42501" });
+    await assert.rejects(db.query("select * from propit_ops.developers"), { code: "42501" });
+    await assert.rejects(db.query("update propit_ops.staff_assignments set role='super_administrator'"), { code: "42501" });
+
+    await session(actor.reviewer);
+    await assert.rejects(write("developer", "create", null, null, newDeveloper), { code: "42501" });
+    await write("developer", "request_changes", developer, 3);
+    await session(actor.manager);
+    await write("developer", "submit", developer, 4);
+    await session(actor.reviewer);
+    await write("developer", "approve", developer, 5);
+
+    await session(actor.operator);
+    const projectFields = { developerId: developer, name: "Demonstration Project", locality: "Kokapet" };
+    const project = await write("project", "create", null, null, projectFields);
+    const inventoryWrite = (target: string, op: string, fields: object) =>
+      db.query("select public.admin_inventory_write($1,$2,$3)", [target, op, JSON.stringify(fields)]);
+    async function inventoryRead(target: string) {
+      const rows = await db.query<{ value: unknown }>("select public.admin_inventory_read($1,0) as value", [target]);
+      return inventorySchema.parse(rows.rows[0].value);
+    }
+    await inventoryWrite(project, "tower", { name: "Demo Tower A" });
+    const towerId = (await inventoryRead(project)).towers[0].id;
+    await inventoryWrite(project, "floor", { towerId, floorNumber: 7 });
+    const floorId = (await inventoryRead(project)).floors[0].id;
+    await inventoryWrite(project, "unit", { floorId, unitNumber: "701", configuration: "3 BHK", carpetSqft: 1350.75 });
+    const unit = (await inventoryRead(project)).units[0];
+    assert.equal(unit.carpet_sqft, 1350.75);
+    assert.equal(unit.availability, "unconfirmed");
+    const secondProject = await write("project", "create", null, null, { ...projectFields, name: "Demonstration Annex" });
+    await assert.rejects(inventoryWrite(secondProject, "floor", { towerId, floorNumber: 8 }), { code: "23503" });
+    await assert.rejects(inventoryWrite(secondProject, "unit", { floorId, unitNumber: "701", configuration: "3 BHK", carpetSqft: 1350 }), { code: "23503" });
+    const observed = await db.query<{ today: string }>("select ((now() at time zone 'Asia/Kolkata')::date)::text as today");
+    const observation = { unitId: unit.id, askingPrice: 18500000, availability: "available", source: "Demonstration price sheet" };
+    await assert.rejects(inventoryWrite(secondProject, "observation", { ...observation, observedOn: "2000-01-01" }), { code: "P0002" });
+    await inventoryWrite(project, "observation", { ...observation, observedOn: "2000-01-01" });
+    const stale = (await inventoryRead(project)).units[0];
+    assert.equal(stale.stale, true);
+    assert.equal(stale.availability, "unconfirmed");
+    assert.equal(stale.history[0].availability, "available");
+    const newObservation = { ...observation, observedOn: observed.rows[0].today, askingPrice: 19000000 };
+    await inventoryWrite(project, "observation", newObservation);
+    await inventoryWrite(project, "observation", newObservation);
+    await assert.rejects(inventoryWrite(project, "observation", { ...observation, observedOn: "2999-01-01" }), { code: "22023" });
+    const fresh = (await inventoryRead(project)).units[0];
+    assert.equal(fresh.availability, "available");
+    assert.deepEqual(fresh.history.map(row => row.asking_price), [19000000, 18500000]);
+
+    await write("project", "submit", project, 1);
+    await assert.rejects(inventoryWrite(project, "tower", { name: "Locked during review" }), { code: "P0004" });
+    await assert.rejects(write("project", "approve", project, 2), { code: "42501" });
+    await session(actor.super);
+    await write("project", "approve", project, 2);
+    assert.equal((await read("project", project)).records[0].developer_name, "Demo Builder Revised");
+    await session(actor.operator);
+    const otherDeveloper = await write("developer", "create", null, null, {
+      name: "Demonstration Other Developer", legalName: "Demonstration Other Developer LLP",
+    });
+    await write("developer", "submit", otherDeveloper, 1);
+    await session(actor.reviewer);
+    await write("developer", "approve", otherDeveloper, 2);
+    await db.exec("reset role");
+    const otherOrg = (await db.query<{ id: string }>(
+      "select id from propit_ops.organizations where developer_id = $1", [otherDeveloper])).rows[0].id;
+    const org = (await db.query<{ id: string }>("select id from propit_ops.organizations where developer_id = $1", [developer])).rows[0].id;
+    await db.query("insert into propit_ops.organization_members (organization_id, user_id, role) values ($1,$2,'representative')",
+      [org, actor.developer]);
+    await session(actor.developer);
+    const portal = await db.query<{ data: { projects: { id: string }[] } }>(
+      "select public.developer_portal($1,0) as data", [org]);
+    assert.deepEqual(portal.rows[0].data.projects.map(row => row.id), [project]);
+    await assert.rejects(db.query("select public.developer_portal($1,0)", [otherOrg]), { code: "42501" });
+    await assert.rejects(read("project"), { code: "42501" });
+    await assert.rejects(db.query("update propit_ops.organization_members set role = 'organization_administrator'"), { code: "42501" });
+    await session(actor.customer);
+    await assert.rejects(db.query("select public.developer_portal($1,0)", [org]), { code: "42501" });
+    await db.exec("reset role");
+    await db.query("update propit_ops.organization_members set suspended_at = now() where organization_id = $1", [org]);
+    await session(actor.developer);
+    await assert.rejects(db.query("select public.developer_portal($1,0)", [org]), { code: "42501" });
+    await session(actor.super);
+    await assert.rejects(write("developer", "archive", developer, 6), { code: "23503" });
+    await write("project", "archive", project, 3);
+    await write("developer", "archive", developer, 6);
+    await assert.rejects(write("project", "create", null, null, { ...projectFields, name: "Another Project" }), { code: "23503" });
+    await write("developer", "restore", developer, 7);
+    await write("project", "restore", project, 4);
+
+    assert.deepEqual((await read("project", project)).history.map(event => event.action),
+      ["restore", "archive", "approve", "submit", "create"]);
+    await db.exec("reset role");
+    await db.query("update propit_ops.staff_assignments set suspended_at = now() where user_id = $1", [actor.operator]);
+    await session(actor.operator);
+    assert.equal((await db.query<{ value: unknown }>("select public.admin_capabilities() as value")).rows[0].value, null);
+    await assert.rejects(read("developer"), { code: "42501" });
+    await assert.rejects(db.query("select public.admin_read_workspace('listings')"), { code: "42501" });
+  } finally {
+    await db.close();
+  }
+});
+
+test("catalogue form validates draft fields and keeps transitions revision-bound", () => {
+  const form = new FormData();
+  Object.entries({ kind: "developer", operation: "create", name: " Demo Builder ", legalName: "Demo Builder LLP",
+    website: "http://example.com", description: "" }).forEach(([key, value]) => form.set(key, value));
+  assert.throws(() => parseCatalogForm(form));
+  form.set("website", "https://example.com");
+  assert.equal(parseCatalogForm(form).values?.name, "Demo Builder");
+  form.set("operation", "approve");
+  assert.throws(() => parseCatalogForm(form));
+  form.set("id", "20000000-0000-4000-8000-000000000001");
+  form.set("revision", "2");
+  assert.equal(parseCatalogForm(form).revision, 2);
+  assert.equal(parseCatalogForm(form).values, null);
+});

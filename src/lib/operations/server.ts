@@ -7,7 +7,7 @@ import {
 } from "./schema";
 
 type Database = NonNullable<Awaited<ReturnType<typeof serverDatabase>>>;
-type Authorized = { state: "staff"; database: Database; staff: StaffAccess };
+export type Authorized = { state: "staff"; database: Database; staff: StaffAccess };
 type StaffSession = Authorized | { state: "unconfigured" | "anonymous" | "forbidden" | "unavailable" };
 
 export async function staffSession(): Promise<StaffSession> {
@@ -34,7 +34,7 @@ export async function staffSession(): Promise<StaffSession> {
   }
 }
 
-function can(session: Authorized, permission: Permission) {
+export function can(session: Authorized, permission: Permission) {
   return !session.staff.requiresMfa && session.staff.permissions.includes(permission);
 }
 

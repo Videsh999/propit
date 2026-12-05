@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-export const permissions = ["listings.read", "listings.review", "sources.read", "audit.read"] as const;
-export const roles = ["operations_administrator", "property_manager", "data_analyst"] as const;
+export const permissions = ["listings.read", "listings.review", "sources.read", "audit.read",
+  "catalog.read", "catalog.write", "catalog.review"] as const;
+export const roles = ["operations_administrator", "property_manager", "data_analyst",
+  "verification_officer", "super_administrator"] as const;
 export const accessSchema = z.object({
   role: z.enum(roles),
   requiresMfa: z.boolean(),
