@@ -54,7 +54,7 @@ function buildGrid<T extends { location: LatLng }>(items: T[]): Map<string, T[]>
 }
 
 function build(catalog?: Catalog): Store {
-  const { projects, properties, localities } = catalog ?? generate();
+  const { projects: sourceProjects, properties, localities } = catalog ?? generate();
   const developers = catalog?.developers ?? DEVELOPERS;
   const pois = catalog?.pois ?? POIS;
 
@@ -70,6 +70,13 @@ function build(catalog?: Catalog): Store {
       else propertiesByProject.set(p.projectId, [p]);
     }
   }
+
+  const projects = sourceProjects.map(project => {
+    if (!project.publishedRevision) return project;
+    const prices = (propertiesByProject.get(project.id) ?? []).filter(property => property.listingType === "buy")
+      .map(property => property.price);
+    return { ...project, priceMin: prices.length ? Math.min(...prices) : 0, priceMax: prices.length ? Math.max(...prices) : 0 };
+  });
 
   return {
     city: catalog?.city ?? HYDERABAD,

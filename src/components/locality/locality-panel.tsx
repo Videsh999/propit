@@ -147,7 +147,7 @@ export function LocalityPanel() {
                             {p.name}
                           </span>
                           <span className="block truncate text-[11px] text-faint">
-                            {projectStatusLabel(p.status)} · from {formatPrice(p.priceMin)}
+                            {projectStatusLabel(p.status)} · {p.priceMin>0 ? `from ${formatPrice(p.priceMin)}` : "pricing not yet provided"}
                           </span>
                         </span>
                         <ArrowUpRight size={13} className="shrink-0 text-faint" />

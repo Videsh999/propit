@@ -62,6 +62,8 @@ export function Img({
     if (node.complete) setState(node.naturalWidth > 0 ? "ok" : "error");
   }, []);
 
+  if (!src) return <span className={cn("grid place-items-center bg-sunk text-xs text-muted", className)}>No approved image</span>;
+
   const h = hashString(seed ?? src);
   const hue = 24 + (h % 34);
   const l1 = 78 + (h % 9);

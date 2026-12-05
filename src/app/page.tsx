@@ -70,7 +70,7 @@ export default async function HomePage() {
               <div className={styles.projectInfo}>
                 <p>{byId.get(project.localityId)?.name ?? "Hyderabad"} · {projectStatusLabel(project.status)}</p>
                 <h3>{project.name}</h3>
-                <div><strong>From {formatPrice(project.priceMin)}</strong></div>
+                <div><strong>{project.priceMin>0 ? `From ${formatPrice(project.priceMin)}` : "Pricing not yet provided"}</strong></div>
               </div>
             </Link>
           </li>

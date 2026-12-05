@@ -11,7 +11,7 @@ export function DeveloperCard({ developer, projectCount }: { developer: Develope
       </div>
       <div>
         <h3 className="text-lg leading-tight">{developer.name}</h3>
-        <p className="tnum mt-1 text-sm text-muted">Established {developer.establishedYear} · {projectCount} {projectCount === 1 ? "project" : "projects"} on PropIT</p>
+        <p className="tnum mt-1 text-sm text-muted">{!developer.profileOnly && `Established ${developer.establishedYear} · `}{projectCount} {projectCount === 1 ? "project" : "projects"} on PropIT</p>
       </div>
       {developer.about && <p className="line-clamp-3 text-sm leading-relaxed text-muted">{developer.about}</p>}
     </Link>

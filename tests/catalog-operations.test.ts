@@ -379,7 +379,7 @@ test("catalogue records require MFA, independent review and current revisions", 
     await write("project", "restore", project, 4);
 
     assert.deepEqual((await read("project", project)).history.map(event => event.action),
-      ["restore", "archive", "approve", "submit", "create"]);
+      ["restore", "archive", "withdraw", "approve", "submit", "create"]);
     await db.exec("reset role");
     await db.query("update propit_ops.staff_assignments set suspended_at = now() where user_id = $1", [actor.operator]);
     await session(actor.operator);

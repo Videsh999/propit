@@ -15,6 +15,8 @@ const url = z.string().max(2000).refine(value => {
 }, "Use an HTTPS URL or a local asset path.");
 const percent = z.number().min(0).max(100);
 const profile = z.object({
+  phases:strings.optional(),towerNames:strings.optional(),
+  carpetAreaRangeSqft:z.tuple([amount,amount]).optional(),saleableAreaRangeSqft:z.tuple([amount,amount]).optional(),
   communityUpdates: z.array(communityUpdateSchema).max(100).optional(),
   brochurePages: z.array(url).max(100).optional(),
   type: z.enum(["Apartment", "Villa", "Plot", "Mixed-use"]).optional(), category: z.enum(["Residential", "Commercial", "Mixed"]).optional(),
@@ -38,11 +40,13 @@ export const catalogSchema = z.object({
     momentumPct: z.number().finite(), inventoryCount: count, projectCount: count, heroImage: url,
     priceHistory: z.array(z.object({ year: z.number().int().min(1900).max(2200), priceSqft: amount })).max(100), dataQuality: quality,
   })).min(1).max(1000),
-  developers: z.array(z.object({ id, name: text, slug, establishedYear: z.number().int().min(1800).max(2200), projectsDelivered: count, reraRegistered: z.boolean(), about: text, logoMark: z.string().max(10), logoUrl: url.optional() })).max(1000),
+  developers: z.array(z.object({ id, name: text, slug, establishedYear: z.number().int().min(1800).max(2200), projectsDelivered: count, profileOnly:z.boolean().optional(), reraRegistered: z.boolean(), about: text, logoMark: z.string().max(10), logoUrl: url.optional() })).max(1000),
   projects: z.array(z.object({
-    id, developerId: id, localityId: id, name: text, slug, location: latLngSchema, status: z.enum(["new_launch", "under_construction", "ready", "upcoming"]),
+    id, developerId: id, localityId: id, name: text, slug, location: latLngSchema, status: z.enum(["new_launch", "under_construction", "ready", "upcoming","unknown"]),
+    address:text.nullish(),inventoryUnknown:z.boolean().optional(),publishedRevision:z.number().int().positive().optional(),
+    sourceClassification:text.optional(),sourceObservedOn:z.iso.date().nullish(),
     possessionDate: text, reraNumber: text, reraVerified: z.boolean(), priceMin: amount, priceMax: amount, unitsTotal: count, unitsAvailable: count,
-    landAreaAcres: amount, towers: count, floors: count, configurations: strings, description: text, heroImage: url, gallery: z.array(url).max(100), amenities: strings,
+    landAreaAcres: amount, towers: count, floors: count, configurations: strings, description: text, heroImage: z.union([url,z.literal("")]), gallery: z.array(url).max(100), amenities: strings,
     dataQuality: quality, profile: profile.optional(),
   })).max(5000),
   properties: z.array(z.object({

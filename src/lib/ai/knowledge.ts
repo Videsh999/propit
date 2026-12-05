@@ -45,8 +45,8 @@ export function projectRecord(project: Project) {
     dataNote: SHOWCASE_NOTE,
     builder: developer?.name, locality: locality?.name, summary: project.description,
     status: projectStatusLabel(project.status), listedPossession: project.possessionDate,
-    priceRange: [project.priceMin, project.priceMax], configurations: project.configurations,
-    towers: project.towers, floors: project.floors, units: project.unitsTotal, landAcres: project.landAreaAcres,
+    priceRange: project.priceMin > 0 ? [project.priceMin, project.priceMax] : null, configurations: project.configurations,
+    towers: project.towers || null, floors: project.floors || null, units: project.inventoryUnknown ? null : project.unitsTotal, landAcres: project.landAreaAcres || null,
     amenities: project.amenities.map(amenityName),
     linkedSales: listings.filter((p) => p.listingType === "buy").length,
     linkedRentals: listings.filter((p) => p.listingType === "rent").length,
@@ -177,7 +177,7 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
       text: [
         "**" + area.name + " projects**",
         results.length ? results.length + " matching developments in the property catalog." : "The property catalog has no matching developments here.",
-        ...sample.map((entry) => "· **" + entry.name + "** · " + projectStatusLabel(entry.status) + " · From " + formatPrice(entry.priceMin)),
+        ...sample.map((entry) => `· **${entry.name}** · ${projectStatusLabel(entry.status)} · ${entry.priceMin > 0 ? `From ${formatPrice(entry.priceMin)}` : "Pricing unavailable"}`),
         SHOWCASE_NOTE,
       ].join("\n"),
       sources: sample.map((entry) => showcaseSource(entry.name, "/project/" + entry.slug)),
@@ -187,7 +187,7 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
     const projects = explicitProjects.slice(0, 4).map(projectRecord);
     return {
       text: ["**Hyderabad project comparison**", ...projects.map((entry) =>
-        `· **${entry.name}** · ${entry.locality ?? "Hyderabad"} · ${entry.builder ?? "Builder unavailable"} · From ${formatPrice(entry.priceRange[0])} · ${entry.status} · ${entry.listedPossession || "Possession date unavailable"}`
+        `· **${entry.name}** · ${entry.locality ?? "Hyderabad"} · ${entry.builder ?? "Builder unavailable"} · ${entry.priceRange ? `From ${formatPrice(entry.priceRange[0])}` : "Pricing unavailable"} · ${entry.status} · ${entry.listedPossession || "Possession date unavailable"}`
       ), "", SHOWCASE_NOTE].join("\n"),
       sources: projects.map((entry) => entry.source),
     };
@@ -211,10 +211,10 @@ export function lookupKnowledge(question: string, ctx: ToolContext): GroundedAns
       lines.push(available.length ? `The project page includes ${available.join(", ")}.` : "The project record has no plans, brochure, cost sheet, video or specifications on file.");
     } else {
       lines.push(`· **Builder** · ${facts.builder ?? "Unavailable"}`,
-        `· **Showcase pricing** · ${formatPrice(project.priceMin)} to ${formatPrice(project.priceMax)}`,
+        `· **Listed pricing** · ${project.priceMin > 0 ? `${formatPrice(project.priceMin)} to ${formatPrice(project.priceMax)}` : "Unavailable"}`,
         `· **Status and possession** · ${facts.status} · ${facts.listedPossession || "Date unavailable"}`,
         `· **Configurations** · ${facts.configurations.join(", ") || "Unavailable"}`,
-        `· **Scale** · ${facts.towers} towers · ${facts.units} units · ${facts.landAcres} acres`,
+        `· **Scale** · ${[facts.towers && `${facts.towers} towers`, facts.units && `${facts.units} units`, facts.landAcres && `${facts.landAcres} acres`].filter(Boolean).join(" · ") || "Unavailable"}`,
         `· **Linked listings** · ${facts.linkedSales} for sale · ${facts.linkedRentals} for rent`);
     }
     return { text: [...lines, "", SHOWCASE_NOTE].join("\n"), sources: [facts.source] };

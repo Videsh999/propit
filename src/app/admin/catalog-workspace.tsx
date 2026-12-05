@@ -5,6 +5,7 @@ import {
 } from "@/lib/operations/catalog-schema";
 import { readCatalog } from "@/lib/operations/catalog-server";
 import { can, type Authorized } from "@/lib/operations/server";
+import { publishProject } from "./catalog-actions";
 import { CatalogForm } from "./catalog-form";
 import { InventoryWorkspace } from "./inventory-workspace";
 import styles from "./workspace.module.css";
@@ -47,7 +48,14 @@ export async function CatalogWorkspace({ session, kind, params }: { session: Aut
     if (!record) return <section className={styles.empty}>
       <p>Record unavailable.</p><Link href={link(kind)}>Back to {kind}s</Link>
     </section>;
-    const actions = statusActions[record.status].filter(operation => reviewOperations.includes(operation) ? reviewing : writing);
+    const publication = kind==="project"
+      ? (await session.database.rpc("admin_project_publication_preview",{project_key:id})).data as {
+        eligible:boolean;blockers:string[];draft:{name:string;address:string;location:{lat:number|null;lng:number|null};status:string;description:string};
+        published:{slug:string;name:string;address?:string;description:string}|null;currentPublishedRevision:number|null;
+        unitCount:number;listingCount:number;approvedMediaCount:number;
+        history:{id:number;action:string;revision:number;occurred_at:string}[];
+      }|null : null;
+    const actions = (kind==="project" && record.status==="submitted" ? ["review" as const,...statusActions[record.status]] : statusActions[record.status]).filter(operation => reviewOperations.includes(operation) ? reviewing : writing);
     return <>
       <p><Link href={link(kind)}>Back to {kind}s</Link></p>
       <section className={styles.panel}>
@@ -68,6 +76,33 @@ export async function CatalogWorkspace({ session, kind, params }: { session: Aut
           </details>)}
         </div>
       </section>
+      {publication && <section className={styles.panel}>
+        <div className={styles.panelHeading}>
+          <h2>Project publication</h2>
+          {params.publication && <p role="status">{params.publication==="published" ? "Project publication confirmed."
+            : params.publication==="blocked" ? "Publication blocked. Review the requirements below." : "The publication could not be confirmed. Reload and check the revision."}</p>}
+          <p>Working revision {record.revision} · {publication.currentPublishedRevision ? `Public revision ${publication.currentPublishedRevision}`
+            : publication.published ? "Legacy public catalogue entry" : "No active public version"}</p>
+          <p>{publication.unitCount} units on record · {publication.listingCount} public listings · {publication.approvedMediaCount} eligible public media assets</p>
+          {publication.published && <Link href={`/project/${publication.published.slug}`}>Open live public project</Link>}
+          <details className={styles.review}><summary>Compare publication preview</summary>
+            <p>Working: {publication.draft.name} · {publication.draft.address ?? "Address missing"}</p>
+            <p>Coordinates: {publication.draft.location.lat ?? "—"}, {publication.draft.location.lng ?? "—"}</p>
+            <p>{publication.draft.description}</p>
+            {publication.published && <p>Current public version: {publication.published.name} · {publication.published.address ?? "No address"}. {publication.published.description}</p>}
+          </details>
+          {publication.blockers.length>0 && <ul>{publication.blockers.map(blocker=><li key={blocker}>{blocker}</li>)}</ul>}
+          {publication.eligible && record.revision!==publication.currentPublishedRevision && can(session,"catalog.publish") &&
+            <form className={styles.form} action={publishProject}>
+              <input type="hidden" name="id" value={record.id}/><input type="hidden" name="revision" value={record.revision}/>
+              <label><input type="checkbox" required name="confirm"/>Confirm publication of the approved project revision.</label>
+              <button className={styles.primary}>Publish project</button>
+            </form>}
+          {publication.history.length>0 && <ul>{publication.history.map(event=><li key={event.id}>
+            {event.action} · Revision {event.revision} · {date.format(new Date(event.occurred_at))} IST
+          </li>)}</ul>}
+        </div>
+      </section>}
       {kind === "project" && <InventoryWorkspace session={session} project={record}
         page={pageSchema.safeParse(params.inventoryPage).data ?? 0} />}
       <section className={styles.empty}>

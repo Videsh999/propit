@@ -4,6 +4,7 @@ import { isDemoDeployment } from "@/lib/deployment";
 import { loadDeveloperPortal } from "@/lib/operations/developer-portal";
 import { serverDatabase } from "@/lib/supabase/server";
 import { submitDeveloperChange } from "../actions";
+import { publicDetailsSchema } from "@/lib/operations/project-public-details";
 import { ProjectProposal } from "../projects/project-proposal";
 
 export const dynamic="force-dynamic";
@@ -60,7 +61,7 @@ export default async function DeveloperSubmissionsPage({searchParams}:{searchPar
       <ProjectProposal organization={requested} projectId={item.projectId ?? undefined}
         draft={{id:item.id,revision:item.revision,kind:item.type}}
         values={{name:String(item.payload.name ?? ""),locality:String(item.payload.locality ?? ""),
-          description:String(item.payload.description ?? ""),regulatoryReference:String(item.payload.regulatoryReference ?? "")}} />
+          description:String(item.payload.description ?? ""),regulatoryReference:String(item.payload.regulatoryReference ?? ""), publicDetails:publicDetailsSchema.safeParse(item.payload.publicDetails).data}} />
     </details>}{item.application != null && <details><summary className="cursor-pointer underline">Applied values</summary>
       <pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{pretty(item.application)}</pre>
       {item.snapshotId && <p className="text-sm">Published catalogue snapshot {item.snapshotId}</p>}

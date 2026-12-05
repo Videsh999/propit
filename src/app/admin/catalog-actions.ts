@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { can, staffSession } from "@/lib/operations/server";
 import { parseCatalogForm } from "@/lib/operations/catalog-schema";
 import { parseInventoryForm } from "@/lib/operations/inventory-schema";
 import { writeCatalog, writeInventory } from "@/lib/operations/catalog-server";
@@ -16,6 +18,7 @@ export async function saveCatalog(_previous: CatalogState, form: FormData): Prom
     return { message: "Check the required fields and use an HTTPS website address if supplied." };
   }
 
+  if (input.operation==="archive" && form.get("confirm")!=="on") return {message:"Confirm archival first."};
   const result = await writeCatalog(input).catch(() => ({ error: "unavailable" }));
   if ("error" in result) {
     switch (result.error) {
@@ -29,6 +32,7 @@ export async function saveCatalog(_previous: CatalogState, form: FormData): Prom
   }
 
   revalidatePath("/admin");
+  if (input.operation==="archive") revalidatePath("/","layout");
   redirect(`/admin?view=${input.kind}s&id=${result.id}`);
 }
 
@@ -53,4 +57,17 @@ export async function saveInventory(_previous: CatalogState, form: FormData): Pr
     case "22023": return { message: "Check that the observation date is today or earlier." };
     default: return { message: "The save could not be confirmed. Reload before retrying." };
   }
+}
+
+export async function publishProject(form: FormData) {
+  const id=z.uuid().safeParse(form.get("id")).data;
+  const revision=z.coerce.number().int().positive().safeParse(form.get("revision")).data;
+  const session=await staffSession();
+  const path=id ? `/admin?view=projects&id=${id}` : "/admin?view=projects";
+  if (!id || !revision || form.get("confirm")!=="on" || session.state!=="staff" || !can(session,"catalog.publish"))
+    redirect(path + "&publication=error");
+  const {data,error}=await session.database.rpc("admin_project_publication",{project_key:id,expected_revision:revision});
+  if (error || data?.status!=="published") redirect(path + "&publication=" + (data?.status==="blocked" ? "blocked" : "error"));
+  revalidatePath("/","layout");
+  redirect(path + "&publication=published");
 }

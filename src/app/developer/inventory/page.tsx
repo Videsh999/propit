@@ -93,7 +93,7 @@ export default async function DeveloperInventoryPage({ searchParams }: {
   return <main className="mx-auto max-w-7xl space-y-5 px-5 py-10">
     <Link className="underline" href={`/developer/projects/${project}?organization=${organization}`}>← {inventory.projectName}</Link>
     <h1 className="text-3xl font-semibold">Inventory</h1>
-    {(inventory.canPrice || inventory.canAvailability) && <Link className="inline-block underline" href={`/developer/imports?organization=${organization}&project=${project}`}>Import CSV observations</Link>}
+    {(inventory.canPrice || inventory.canAvailability || inventory.canMetadata) && <Link className="inline-block underline" href={`/developer/imports?organization=${organization}&project=${project}`}>Import units or observations</Link>}
     <form className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
       <input type="hidden" name="organization" value={organization} /><input type="hidden" name="project" value={project} />
       <label className="grid gap-1">Unit or configuration<input className={field} name="q" maxLength={100} defaultValue={filters.q} /></label>

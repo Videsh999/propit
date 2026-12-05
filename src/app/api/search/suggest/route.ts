@@ -69,7 +69,7 @@ export async function GET(req: Request) {
       id: d.id,
       group: "Developers",
       label: d.name,
-      sublabel: `${d.projectsDelivered} projects delivered · since ${d.establishedYear}`,
+      sublabel: d.profileOnly ? "Developer profile" : `${d.projectsDelivered} projects delivered · since ${d.establishedYear}`,
       href: `/developer/${d.slug}`,
       location: null,
       slug: d.slug,

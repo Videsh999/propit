@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Img } from "@/components/ui/img";
 import { QualityBadge, Tag } from "@/components/ui/badge";
-import { formatPrice, projectStatusLabel } from "@/lib/format";
+import { projectPriceLabel, projectStatusLabel } from "@/lib/format";
 import type { Project } from "@/types";
 
 export function ProjectCard({
@@ -36,13 +36,13 @@ export function ProjectCard({
           {developerName} · {localityName}
         </p>
         <p className="tnum mt-2 text-[14px] text-ink">
-          From <span className="font-semibold">{formatPrice(project.priceMin)}</span>
-          <span className="text-faint"> · {project.configurations.join(", ")}</span>
+          <span className="font-semibold">{projectPriceLabel(project.priceMin)}</span>
+          {project.configurations.length > 0 && <span className="text-faint"> · {project.configurations.join(", ")}</span>}
         </p>
-        <p className="tnum mt-1.5 text-[12px] text-faint">Possession {project.possessionDate} · {project.landAreaAcres} acres</p>
+        <p className="tnum mt-1.5 text-[12px] text-faint">Possession {project.possessionDate || "not provided"}{project.landAreaAcres > 0 && ` · ${project.landAreaAcres} acres`}</p>
         {showDetails && <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs">
-          <div><dt className="text-muted">Total units</dt><dd className="mt-1 font-semibold">{project.unitsTotal.toLocaleString("en-IN")}</dd></div>
-          <div><dt className="text-muted">Towers · floors</dt><dd className="mt-1 font-semibold">{project.towers} · {project.floors}</dd></div>
+          <div><dt className="text-muted">Total units</dt><dd className="mt-1 font-semibold">{project.inventoryUnknown ? "Not yet available" : project.unitsTotal.toLocaleString("en-IN")}</dd></div>
+          <div><dt className="text-muted">Towers · floors</dt><dd className="mt-1 font-semibold">{project.towers || "—"} · {project.floors || "—"}</dd></div>
         </dl>}
       </div>
     </Link>

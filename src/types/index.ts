@@ -16,6 +16,7 @@ export type PossessionStatus =
   | "under_construction";
 
 export type ProjectStatus =
+  | "unknown"
   | "new_launch"
   | "under_construction"
   | "ready"
@@ -87,6 +88,7 @@ export interface Developer {
   name: string;
   slug: string;
   establishedYear: number;
+  profileOnly?: boolean;
   projectsDelivered: number;
   reraRegistered: boolean;
   about: string;
@@ -107,6 +109,10 @@ export interface CommunityUpdate {
 }
 
 export interface ProjectProfile {
+  phases?: string[];
+  towerNames?: string[];
+  carpetAreaRangeSqft?: [number,number];
+  saleableAreaRangeSqft?: [number,number];
   communityUpdates?: CommunityUpdate[];
   brochurePages?: string[];
   type?: "Apartment" | "Villa" | "Plot" | "Mixed-use";
@@ -137,6 +143,11 @@ export interface ProjectProfile {
 }
 
 export interface Project {
+  address?: string | null;
+  inventoryUnknown?: boolean;
+  publishedRevision?: number;
+  sourceClassification?: string;
+  sourceObservedOn?: string | null;
   profile?: ProjectProfile;
   id: string;
   developerId: string;

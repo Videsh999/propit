@@ -2,6 +2,32 @@
 
 Updated 2026-12-05 on `codex/propit-foundation-completion`. This report records local implementation evidence only. No hosted migration, deployment, email delivery, Storage upload, or staging acceptance was performed.
 
+## Standalone publication and Developer OS intake
+
+| Workflow | Local implementation and evidence |
+| --- | --- |
+| Project publication | Staff can preview blockers, compare working and live revisions, publish independently of listings, and view publication history. The database checks MFA, both staff permissions, developer eligibility, project revision, Hyderabad locality and coordinates, source, and eligible public media. Publishing writes the project, developer reference, associated listing context, snapshot and audit outcome in one transaction. [Publication migration](../supabase/migrations/20261205220000_project_publication.sql) |
+| Public discovery and withdrawal | The versioned snapshot feeds project browsing, search suggestions, developer portfolios, locality pages, map results and saved projects. Project pages distinguish missing pricing from listed prices and describe unconfirmed inventory. Archival removes the project and its linked listings together. Saved entries remain identifiable, and a shared project URL shows the unavailable page. Restoration returns the project to draft for review and republication. |
+| Project and unit CSV | `/developer/imports` has templates, column mapping, preview and submission. Project rows enter the private review flow and create authoritative drafts on application. Unit rows must match an existing tower and floor on the selected approved project. The database keeps carpet, built-up and saleable areas separate. Authentication determines organization scope. External IDs and project or floor-scoped natural keys prevent duplicate creation. [Creation import migration](../supabase/migrations/20261205223000_developer_creation_imports.sql) |
+| Recovery | Validation identifies source row numbers. To skip duplicates or resolve errors, correct the CSV and preview again. A returned submission takes a new immutable revision and needs fresh review. Authorized members can cancel eligible submissions and staff can retry eligible failed application attempts. Application is atomic for all developer CSV types. History retains the submitted filename, SHA-256, normalized data, source row numbers, application status and resulting record IDs. Invalid dry runs are session-only, and the original file bytes are outside the history. |
+| Media and documents | `/developer/media` and `/developer/documents` use the Media Studio intake and staff review. Upload authorization checks organization, project or property scope, role, category and replacement revision. Private PDFs support review, corrections, expiry and versioned signed access. The upload route verifies the stored bytes before confirming a submission. A failed request can clean up objects only after it marks an uncommitted session failed. Developer file submissions are capped at 4 MB and require an eligible organization or project. [Developer media migration](../supabase/migrations/20261205230000_developer_media_access.sql) |
+| Quality and notifications | Application runs targeted quality checks for created projects and affected units. Project publication and withdrawal re-evaluate existing project checks. The developer project workspace shows scoped issues. In-app records cover project publication and withdrawal, proposal state changes, media approval and document correction; scheduled checks and external delivery still require infrastructure. |
+
+Two integration scenarios extend the existing test suite. They cover standalone publication without listings, separate review, stale and unauthorized publication, stable identity, snapshot isolation, failed projection, archival and restoration, organization access, project and unit CSV preview and application, duplicate and relationship validation, correction and cancellation, scoped quality notifications, private file review and replacement, and membership revocation at upload completion. A local preview browser confirmed the project index, a sample detail page and the unavailable-project page. Authenticated browser workflows still require staging. [Integration tests](../tests/developer-proposal-execution.test.ts)
+
+Local verification passed with 59 automated tests, TypeScript, ESLint, the production webpack build, Git whitespace checks, and the existing HTTP acceptance suite against the local preview server.
+
+### Phase 1 release closure
+
+| Classification | Remaining work |
+| --- | --- |
+| Essential for release | Customer enquiries tied to published projects and listings, authorized intake for staff and the owning developer, and an auditable acknowledgement/status flow. Repeat the complete publication and discovery workflow on staging before release. |
+| Blocked by infrastructure | Hosted migration reconciliation, real Auth and MFA, actual Storage upload and signed access, email delivery, authenticated browser acceptance, protected staging deployment, and scheduled quality scans. |
+| Optional enhancements | Developer-initiated tower/floor proposals and dedicated import staging, XLSX, per-row partial retries, facing/parking intake, non-total initial pricing, pre-approval onboarding files, external video/virtual-tour links, fuller quality rules and portfolio profile publishing. Staff can create tower and floor records through the existing inventory workspace. |
+| Later phases | Paid subscriptions, billing, marketplace transactions, escrow and commissions, advanced AI and digital twins. |
+
+The next code milestone is a validated enquiry from an active project or listing, its appearance in a scoped staff queue, and an authorized status update. Start with one persisted enquiry and one end-to-end test covering withdrawal and organization isolation.
+
 ## Approved proposal execution
 
 The [proposal execution migration](../supabase/migrations/20261205200000_developer_proposal_execution.sql) and [staff review workspace](../src/app/admin/developer-submissions/page.tsx) connect private proposals to authoritative writes. Staff compare the proposed values, the target captured at submission, and the current target. Application requires the approved revision and checksum, active staff write permission and MFA. The submitter cannot apply their own proposal. Application locks the target records and writes a unique outcome for the approved revision. Repeat calls return the recorded result. Conflicts and failed attempts are recorded with separate status feedback, and failed batch transactions roll back their writes. A conflicted proposal can go back for corrections and renewed review. Older approvals without a captured target need a new submission.
@@ -18,7 +44,7 @@ The [proposal execution migration](../supabase/migrations/20261205200000_develop
 
 The [proposal and ownership integration tests](../tests/developer-proposal-execution.test.ts) use synthetic accounts to exercise permission and MFA checks, private approval, application, price and availability history, idempotency, a changed target, batch rollback and retry, CSV provenance, catalogue publication and ownership acceptance. The main checkout passed all 57 automated tests, TypeScript, lint, the Next.js production build and the Git whitespace check. PGlite uses a local connection. True concurrent transactions, hosted Supabase Auth, Storage, email delivery, and authenticated browser journeys remain unverified.
 
-The smallest remaining operational task is to connect a staff-approved project revision to the versioned public project snapshot, then verify one authenticated developer-to-customer journey on authorized staging. Developer CSV unit and project intake, full import job recovery, developer uploads and hosted acceptance remain open.
+The table above records the baseline at `76c62a3`. The standalone publication and intake section supersedes its earlier follow-ups.
 
 ## Organization and team milestone at 6b189ca
 

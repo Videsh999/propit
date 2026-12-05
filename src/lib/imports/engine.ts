@@ -185,7 +185,7 @@ export function normalizeDate(input: string, format: "ISO" | "DMY" | "MDY" = "IS
 
 export type ValidatedRow = { rowNumber: number; raw: Record<string, string>; values: Record<string, unknown>; issues: Array<{ field: string; message: string; severity: "error" | "warning" }> };
 
-export function transformRows(type: ImportType, rows: Record<string, string>[], mapping: Record<string, string>, options: { dateFormat?: "ISO" | "DMY" | "MDY" } = {}): ValidatedRow[] {
+export function transformRows(type: ImportType, rows: Record<string, string>[], mapping: Record<string, string>, options: { dateFormat?: "ISO" | "DMY" | "MDY"; boundDeveloperId?: string; boundProjectId?: string } = {}): ValidatedRow[] {
   return rows.map((raw, index) => {
     const issues: ValidatedRow["issues"] = [];
     const get = (field: string) => mapping[field] ? (raw[mapping[field]] ?? "").normalize("NFKC").trim() : "";
@@ -201,7 +201,7 @@ export function transformRows(type: ImportType, rows: Record<string, string>[], 
       if (values.website && !/^https:\/\//i.test(String(values.website))) issues.push({ field: "website", message: "Website must use HTTPS.", severity: "error" });
       if (String(values.name).length > 160 || String(values.legalName).length > 240 || String(values.description).length > 2000) issues.push({ field: "name", message: "Developer fields exceed the supported length.", severity: "error" });
     } else if (type === "projects") {
-      const developerId = required("developer_id", "PropIT developer ID");
+      const developerId = options.boundDeveloperId ?? required("developer_id", "PropIT developer ID");
       const projectName = required("project_name", "Project name");
       const locality = required("locality", "Locality");
       if (developerId && !uuid.safeParse(developerId).success) issues.push({ field: "developer_id", message: "Use the PropIT UUID for an existing developer.", severity: "error" });
@@ -209,7 +209,7 @@ export function transformRows(type: ImportType, rows: Record<string, string>[], 
       values.regulatoryReference = get("rera_reference"); values.description = get("description");
       if (String(projectName).length > 160 || String(locality).length > 160 || String(values.regulatoryReference).length > 120 || String(values.description).length > 2000) issues.push({ field: "project_name", message: "Project fields exceed the supported length.", severity: "error" });
     } else if (type === "units") {
-      const projectId = required("project_id", "PropIT project ID");
+      const projectId = options.boundProjectId ?? required("project_id", "PropIT project ID");
       if (projectId && !uuid.safeParse(projectId).success) issues.push({ field: "project_id", message: "Use the PropIT UUID for an existing project.", severity: "error" });
       const towerName = required("tower_identifier", "Tower identifier");
       const floorText = required("floor_identifier", "Floor number");

@@ -7,8 +7,16 @@ import { serverDatabase } from "@/lib/supabase/server";
 
 export const metadata = { title: "Developer notifications", robots: { index: false, follow: false } };
 
-type Notification = { id: number; event: string; created_at: string; read_at: string | null; submission_id: string | null };
+type Notification = { id: number; event: string; created_at: string; read_at: string | null; submission_id: string | null; project_id?:string|null };
 const titles: Record<string, string> = {
+  project_published:"A project was published",
+  project_approved:"A project revision was approved",
+  project_archived:"A project was withdrawn",
+  project_publication_failed:"A project publication was blocked",
+  project_quality_issue:"A project data quality issue needs attention",
+  media_correction_requested:"Staff requested a media correction",
+  media_approved:"A media revision was approved",
+  document_correction_requested:"Staff requested a document correction",
   invitation_accepted: "A teammate accepted your invitation",
   membership_activated: "Your team membership is active",
   membership_update: "Your role or project access changed",
@@ -16,6 +24,7 @@ const titles: Record<string, string> = {
   membership_suspend: "Your team membership was suspended",
   membership_revoke: "Your team membership was revoked",
   submitted: "Proposal submitted",
+  cancelled: "Proposal cancelled",
   changes_requested: "Staff requested proposal changes",
   approved: "Staff approved a proposal",
   rejected: "Staff rejected a proposal",
@@ -60,6 +69,7 @@ export default async function DeveloperNotifications({ searchParams }: {
       <div><p className={item.read_at ? "" : "font-semibold"}>{titles[item.event]}</p>
         <p className="text-sm text-muted">{date.format(new Date(item.created_at))} IST · {item.read_at ? "Read" : "Unread"}</p>
         {item.event.startsWith("ownership_transfer_") && <Link href={`/developer/settings/security?organization=${organization}`} className="text-sm underline">Open organization security</Link>}
+        {item.project_id && <Link href={`/developer/projects/${item.project_id}?organization=${organization}`} className="text-sm underline">Open project workspace</Link>}
         {item.submission_id && <Link href={`/developer/submissions?organization=${organization}`} className="text-sm underline">Open submissions</Link>}
       </div>
       {!item.read_at && <form action={markRead.bind(null, organization, item.id)}>

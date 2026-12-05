@@ -45,6 +45,11 @@ const SPECIFICATIONS: [ProjectSpecification, string][] = [
 
 const MISSING = "Not supplied";
 
+function areaRange(range: number[] | null | undefined) {
+  if (!range) return null;
+  return range[0] === range[1] ? formatArea(range[0]) : `${formatCount(range[0])}–${formatArea(range[1])}`;
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   await prepareStore();
   const { slug } = await params;
@@ -53,10 +58,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const locality = getLocality(project.localityId);
   const developer = getDeveloper(project.developerId);
   const title = developer ? `${project.name} by ${developer.name}` : project.name;
-  const description = `${project.name} in ${locality?.name ?? "Hyderabad"} · ${projectStatusLabel(project.status)} · From ${formatPrice(project.priceMin)}.`;
+  const description = `${project.name} in ${locality?.name ?? "Hyderabad"} · ${projectStatusLabel(project.status)} · ${project.priceMin > 0 ? "From " + formatPrice(project.priceMin) : "Pricing not yet provided"}.`;
   return {
     title, description,
-    openGraph: { title, description, images: [project.heroImage] },
+    openGraph: { title, description, images: project.heroImage ? [project.heroImage] : [] },
     alternates: { canonical: `/project/${slug}` },
   };
 }
@@ -76,7 +81,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const configurations = [...new Set([...project.configurations, ...listedHomes.map(configurationLabel)])].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   const sizes = listedHomes.map((unit) => unit.builtupAreaSqft).filter((size) => size > 0);
   const range = profile.unitSizeRangeSqft ?? (sizes.length ? [Math.min(...sizes), Math.max(...sizes)] : null);
-  const sizeRange = range ? (range[0] === range[1] ? formatArea(range[0]) : `${formatCount(range[0])}–${formatArea(range[1])}`) : null;
+  const sizeRange = areaRange(range);
   const nearby = nearbyPlaces(project.location, null, 12, 5, { verifiedOnly: true }).map(
     ({ id, name, category, location, distanceKm, minutes }) => ({
       id, name, category, location, distanceKm, minutes, kind: POI_CATEGORY_SINGULAR[category],
@@ -105,10 +110,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const facts: [string, ReactNode][] = [
     ["Project type", profile.type], ["Property category", profile.category],
     ["Current status", projectStatusLabel(project.status)], ["RERA number", project.reraNumber],
-    ["Towers / blocks", formatCount(project.towers)], ["Total units", formatCount(project.unitsTotal)],
-    ["Developer-listed available units", formatCount(project.unitsAvailable)],
-    ["Number of floors", formatCount(project.floors)], ["Land extent", `${project.landAreaAcres} acres`],
+    ["Towers / blocks", project.towers ? formatCount(project.towers) : null], ["Total units", project.inventoryUnknown ? MISSING : formatCount(project.unitsTotal)],
+    ["Project phases", profile.phases?.join(", ")], ["Tower names", profile.towerNames?.join(", ")],
+    ["Developer-listed available units", project.inventoryUnknown ? "Unconfirmed" : formatCount(project.unitsAvailable)],
+    ["Number of floors", project.floors ? formatCount(project.floors) : null], ["Land extent", project.landAreaAcres ? `${project.landAreaAcres} acres` : null],
+    ["Carpet area range", areaRange(profile.carpetAreaRangeSqft)], ["Saleable area range", areaRange(profile.saleableAreaRangeSqft)],
     [profile.unitSizeRangeSqft ? "Unit sizes" : "Built-up sizes in linked listings", sizeRange],
+    ...(project.publishedRevision ? [["Source observed on", project.sourceObservedOn], ["Published revision", project.publishedRevision],
+      ["Verification scope", "Project details reviewed for publication. Regulatory and inventory claims require separate evidence."]] as [string, ReactNode][] : []),
     ["Unit facing", profile.unitFacings?.length ? profile.unitFacings.join(", ") : null],
     ["Launch date", profile.launchDate], ["Completion date", profile.completionDate],
     ["RERA completion date", profile.reraCompletionDate], ["Listed possession", project.possessionDate],
@@ -122,9 +131,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const saleCount = listings.filter(listing => listing.listingType === "buy").length;
   const rentCount = listings.filter(listing => listing.listingType === "rent").length;
   const heroFacts = [
-    { label: "Land extent", value: `${project.landAreaAcres} acres`, icon: LandPlot },
-    { label: "Total units", value: formatCount(project.unitsTotal), icon: Building2 },
-    { label: "Towers & floors", value: `${project.towers} × ${project.floors} floors`, icon: Layers },
+    { label: "Land extent", value: project.landAreaAcres>0 ? `${project.landAreaAcres} acres` : MISSING, icon: LandPlot },
+    { label: "Total units", value: project.inventoryUnknown ? MISSING : formatCount(project.unitsTotal), icon: Building2 },
+    { label: "Towers & floors", value: project.towers>0 ? (project.floors>0 ? `${project.towers} × ${project.floors} floors` : `${project.towers} towers`) : MISSING, icon: Layers },
     { label: profile.unitSizeRangeSqft ? "Unit sizes" : "Built-up sizes", value: sizeRange ?? MISSING, icon: Ruler },
     { label: "Configurations", value: configurations.join(", ") || MISSING, icon: BedDouble },
     { label: profile.type ? "Project type" : "Listing types", value: profile.type ?? ([...new Set(units.map(unit => propertyTypeLabel(unit.propertyType)))].join(", ") || MISSING), icon: House },
@@ -143,12 +152,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
 
       <div className="grid items-start gap-7 lg:grid-cols-2 lg:gap-9">
         <section id="media" className="min-w-0 scroll-mt-28 md:scroll-mt-20" aria-label="Project photographs">
-          <ProjectGallery key={project.id} name={project.name} images={[project.heroImage, ...project.gallery]} videoUrl={profile.videoUrl} preview={!isProductionDeployment()} />
+          <ProjectGallery key={project.id} name={project.name} images={[project.heroImage, ...project.gallery].filter(Boolean)} videoUrl={profile.videoUrl} preview={!isProductionDeployment()} />
         </section>
         <header className="min-w-0 lg:py-1">
           <div className="flex flex-wrap items-center gap-2"><Tag>{projectStatusLabel(project.status)}</Tag>{profile.type && <Tag>{profile.type}</Tag>}{profile.category && <Tag>{profile.category}</Tag>}</div>
           <h1 className="mt-4 text-[clamp(36px,4.3vw,60px)] font-semibold leading-[1.06] tracking-[-.045em]">{project.name}</h1>
           <p className="mt-3 flex items-center gap-2 text-[16px] text-muted"><MapPin size={17} className="shrink-0" />{locality ? `${locality.name}, Hyderabad` : "Hyderabad"}</p>
+          {project.address && <p className="mt-2 text-sm text-muted">{project.address}</p>}
           <p className="mt-2 text-[14px] text-muted">By <Link href="#builder" className="font-semibold text-accent hover:underline">{developer?.name ?? "Builder details not supplied"}</Link></p>
 
           <dl className="my-6 grid grid-cols-2 gap-x-5 gap-y-5 border-y border-line py-5 sm:grid-cols-3">
@@ -156,12 +166,17 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
           </dl>
 
           <div className="rounded-2xl border border-line bg-accent-wash p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.1em] text-muted">Listed project range</p><p className="mt-2 text-[clamp(24px,2.7vw,36px)] font-semibold leading-tight tracking-tight">{formatPrice(project.priceMin)} <span className="font-normal text-muted">–</span> {formatPrice(project.priceMax)}</p></div><Link href="#insights" className="flex min-h-11 items-center gap-2 text-[14px] font-semibold text-accent"><ChartNoAxesCombined size={16} />Price insights</Link><Link href={`/tools/emi?price=${Math.round(project.priceMin)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">Estimate EMI at starting price</Link></div>
+            {project.priceMin > 0 ? <div className="flex flex-wrap items-start justify-between gap-4">
+              <div><p className="text-xs font-semibold text-muted">Listed project range</p><p className="mt-2 text-3xl font-semibold">{formatPrice(project.priceMin)}{project.priceMax>project.priceMin && ` – ${formatPrice(project.priceMax)}`}</p></div>
+              <Link href="#insights" className="flex min-h-11 items-center gap-2 font-semibold text-accent"><ChartNoAxesCombined size={16} />Price insights</Link>
+              <Link href={`/tools/emi?price=${Math.round(project.priceMin)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent">Estimate EMI</Link>
+            </div> : <p className="font-semibold">Pricing not yet provided</p>}
+            {project.inventoryUnknown && <p className="mt-2 text-sm text-muted">Project inventory totals are unavailable. Availability is unconfirmed.</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-accent/15 pt-3 text-[14px] text-muted"><span>{saleCount} sale listings</span><span>{rentCount} rental listings</span><span className="flex items-center gap-1.5"><Calendar size={14} />Possession · {project.possessionDate || MISSING}</span></div>
           </div>
           {hotTopic && <Link href="#buzz" className="mt-4 block rounded-2xl border border-accent-line bg-accent-wash p-4"><p className="text-xs font-semibold uppercase tracking-wider text-accent">Community spotlight</p><p className="mt-2 text-[16px] font-semibold">{hotTopic.title}</p><p className="mt-2 text-xs text-muted">{hotTopic.sourceName}</p></Link>}
           <div className="mt-4 grid grid-cols-3 gap-2">
-            {[{ label: "Available homes", value: `${units.length} listings`, href: "#inventory", icon: House }, { label: "Plans & documents", value: "Explore layouts", href: "#plans", icon: LayoutGrid }, { label: "Location", value: "Map & commute", href: "#location", icon: MapPin }].map(({ label, value, href, icon: Icon }) => <Link key={href} href={href} className="flex min-h-24 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-raised p-2 text-center transition-colors hover:border-accent hover:bg-accent-wash"><Icon size={20} strokeWidth={1.5} className="mb-1 text-accent" /><span className="text-xs font-semibold sm:text-[14px]">{label}</span><span className="text-xs text-muted">{value}</span></Link>)}
+            {[{ label: "Listed homes", value: `${units.length} listings`, href: "#inventory", icon: House }, { label: "Plans & documents", value: "Explore layouts", href: "#plans", icon: LayoutGrid }, { label: "Location", value: "Map & commute", href: "#location", icon: MapPin }].map(({ label, value, href, icon: Icon }) => <Link key={href} href={href} className="flex min-h-24 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-raised p-2 text-center transition-colors hover:border-accent hover:bg-accent-wash"><Icon size={20} strokeWidth={1.5} className="mb-1 text-accent" /><span className="text-xs font-semibold sm:text-[14px]">{label}</span><span className="text-xs text-muted">{value}</span></Link>)}
           </div>
         </header>
       </div>
@@ -173,7 +188,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         <Section id="overview" title="About the project">
           <p className="text-[16px] leading-relaxed text-muted">{project.description}</p>
           <h3 className="mb-3 mt-6 text-lg font-semibold">At a glance</h3>
-          <Facts rows={[["Towers / floors", `${project.towers} towers · ${project.floors} floors`], ["Density", project.landAreaAcres > 0 ? `${(project.unitsTotal / project.landAreaAcres).toFixed(1)} units / acre` : null], ["FSI", profile.floorSpaceIndex], ["Open area", profile.openAreaPercent == null ? null : `${profile.openAreaPercent}%`]]} />
+          <Facts rows={[["Towers / floors", project.towers || project.floors ? `${project.towers || "—"} towers · ${project.floors || "—"} floors` : MISSING], ["Density", project.landAreaAcres > 0 ? `${(project.unitsTotal / project.landAreaAcres).toFixed(1)} units / acre` : null], ["FSI", profile.floorSpaceIndex], ["Open area", profile.openAreaPercent == null ? null : `${profile.openAreaPercent}%`]]} />
           {profile.highlights?.length ? <div className="mt-5"><h3 className="mb-2 text-[14px] font-semibold">What makes it stand out</h3><TextList items={profile.highlights} /></div> : null}
           <Link href="#details" className="mt-5 inline-flex min-h-11 items-center text-[14px] font-semibold text-accent hover:underline">All project details</Link>
         </Section>
@@ -222,7 +237,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
 
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <Section id="builder" title="The people behind the project">
-            {developer ? <><div className="mb-4 flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent-wash text-[14px] font-semibold text-accent">{developer.logoMark}</span><div><h3 className="text-lg font-semibold">{developer.name}</h3><p className="mt-1 text-[14px] text-muted">Since {developer.establishedYear} · {formatCount(developer.projectsDelivered)} projects delivered</p></div></div><p className="text-[16px] leading-relaxed text-muted">{developer.about}</p><Link href={`/developer/${developer.slug}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent">View developer profile</Link></> : <p className="text-[14px] text-muted">{MISSING}</p>}
+            {developer ? <><div className="mb-4 flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent-wash text-[14px] font-semibold text-accent">{developer.logoMark}</span><div><h3 className="text-lg font-semibold">{developer.name}</h3><p className="mt-1 text-[14px] text-muted">{developer.profileOnly ? "Developer profile" : `Since ${developer.establishedYear} · ${formatCount(developer.projectsDelivered)} projects delivered`}</p></div></div><p className="text-[16px] leading-relaxed text-muted">{developer.about}</p><Link href={`/developer/${developer.slug}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent">View developer profile</Link></> : <p className="text-[14px] text-muted">{MISSING}</p>}
           </Section>
           <Section id="reviews" title="Community & reviews">
             {rating == null ? <div className="rounded-2xl border border-dashed border-line bg-paper p-6"><MessageCircle size={26} strokeWidth={1.5} className="text-accent" /><p className="mt-3 text-[16px] font-semibold">A fresh perspective starts here.</p><p className="mt-2 text-[14px] leading-relaxed text-muted">No ratings or reviews have been supplied for this project yet.</p></div> : <><p className="mb-3 text-2xl font-semibold">{rating.toFixed(1)} <span className="text-[14px] font-normal text-muted">/ 5 · {formatCount(reviews.length)} reviews</span></p><ul className="divide-y divide-line">{reviews.map(review => <li key={review.id} className="py-3 text-[14px]"><strong>{review.author}</strong> · {review.rating} / 5<p className="mt-2 leading-relaxed text-muted">{review.text}</p></li>)}</ul></>}

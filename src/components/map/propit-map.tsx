@@ -1320,7 +1320,7 @@ export function PropitMap({
           >
             <div className="max-w-52 p-2 pr-5">
               <p className="text-sm font-semibold text-ink">{selectedProject.name}</p>
-              <p className="mb-1 text-xs text-muted">From {formatPrice(selectedProject.priceMin)}</p>
+              <p className="mb-1 text-xs text-muted">{selectedProject.priceMin>0 ? `From ${formatPrice(selectedProject.priceMin)}` : "Pricing not yet provided"}</p>
               <Link className="text-xs font-semibold text-accent underline underline-offset-2" href={`/project/${selectedProject.slug}`}>
                 View project
               </Link>

@@ -1,6 +1,7 @@
+import { ProjectPublicFields, type ProjectPublicDetails } from "@/components/project/project-public-fields";
 import { submitDeveloperChange } from "../actions";
 
-type ProjectFields = { name: string; locality: string; description: string; regulatoryReference: string | null };
+type ProjectFields = { name: string; locality: string; description: string; regulatoryReference: string | null; publicDetails?: ProjectPublicDetails };
 
 export function ProjectProposal({ organization, projectId, values, draft }: {
   organization: string; projectId?: string; values?: ProjectFields;
@@ -17,6 +18,7 @@ export function ProjectProposal({ organization, projectId, values, draft }: {
     <label className="grid gap-1">Locality<input className={field} name="locality" minLength={2} maxLength={160} required defaultValue={values?.locality} /></label>
     <label className="grid gap-1">Regulatory reference<input className={field} name="regulatoryReference" maxLength={120} defaultValue={values?.regulatoryReference ?? ""} /></label>
     <label className="grid gap-1">Description<textarea className={field} name="description" rows={4} maxLength={2000} defaultValue={values?.description} /></label>
+    <ProjectPublicFields details={values?.publicDetails} />
     <div className="flex flex-wrap gap-3">
       <button className={field} name="operation" value="save">Save draft</button>
       <button className="min-h-11 rounded-lg bg-accent px-4 text-accent-ink" name="operation" value="submit">Send for review</button>

@@ -619,7 +619,7 @@ export function nearbyPlaces(
 export function featuredProjects(limit = 6): Project[] {
   const store = getStore();
 
-  const rank: Record<ProjectStatus, number> = {
+  const rank: Record<ProjectStatus, number> = { unknown:0,
     new_launch: 0,
     under_construction: 1,
     upcoming: 2,

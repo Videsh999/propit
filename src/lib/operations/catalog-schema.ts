@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { projectPublicDetailsFromForm, publicDetailsSchema } from "./project-public-details";
 
 export const catalogKinds = ["developer", "project"] as const;
 export const catalogKindSchema = z.enum(catalogKinds);
 export type CatalogKind = z.infer<typeof catalogKindSchema>;
-const states = ["draft", "submitted", "approved", "changes_requested", "rejected", "archived"] as const;
+const states = ["draft", "submitted", "under_review", "approved", "changes_requested", "rejected", "archived"] as const;
 
 const recordSchema = z.object({
   id: z.uuid(),
@@ -17,6 +18,7 @@ const recordSchema = z.object({
   developer_id: z.uuid().optional(),
   developer_name: z.string().optional(),
   locality: z.string().optional(),
+  public_details: publicDetailsSchema.optional(),
   regulatory_reference: z.string().nullable().optional(),
 });
 export type CatalogRecord = z.infer<typeof recordSchema>;
@@ -32,20 +34,21 @@ export const catalogSchema = z.object({
   })).max(25),
 });
 export const catalogStatusLabels: Record<CatalogRecord["status"], string> = {
-  draft: "Draft", submitted: "Submitted", approved: "Approved", changes_requested: "Changes requested",
+  draft: "Draft", submitted: "Submitted", under_review: "Under review", approved: "Approved", changes_requested: "Changes requested",
   rejected: "Rejected", archived: "Archived",
 };
 
-export const catalogOperations = ["create", "edit", "submit", "approve", "request_changes", "reject", "archive", "restore"] as const;
+export const catalogOperations = ["create", "edit", "submit", "review", "approve", "request_changes", "reject", "archive", "restore"] as const;
 export type CatalogOperation = typeof catalogOperations[number];
 export const catalogOperationLabels: Record<CatalogOperation, string> = {
-  create: "Create draft", edit: "Save draft", submit: "Submit for review", approve: "Approve",
+  create: "Create draft", edit: "Save draft", submit: "Submit for review", review:"Start review", approve: "Approve",
   request_changes: "Request changes", reject: "Reject", archive: "Archive", restore: "Restore as draft",
 };
-export const reviewOperations: CatalogOperation[] = ["approve", "request_changes", "reject", "archive", "restore"];
+export const reviewOperations: CatalogOperation[] = ["review", "approve", "request_changes", "reject", "archive", "restore"];
 export const statusActions: Record<CatalogRecord["status"], CatalogOperation[]> = {
   draft: ["edit", "submit", "archive"],
   submitted: ["approve", "request_changes", "reject"],
+  under_review: ["approve", "request_changes", "reject"],
   approved: ["edit", "archive"],
   changes_requested: ["edit", "submit", "archive"],
   rejected: ["archive"],
@@ -71,6 +74,8 @@ export function parseCatalogForm(form: FormData) {
   const id = isNew ? null : z.uuid().parse(form.get("id"));
   const revision = isNew ? null : z.coerce.number().int().positive().parse(form.get("revision"));
   const parser = kind === "developer" ? developerFields : projectFields;
-  const values = isNew || operation === "edit" ? parser.parse(Object.fromEntries(form)) : null;
+  const base = isNew || operation === "edit" ? parser.parse(Object.fromEntries(form)) : null;
+  const publicDetails = base && kind === "project" ? projectPublicDetailsFromForm(form) : undefined;
+  const values = base && publicDetails ? {...base,publicDetails} : base;
   return { kind, operation, id, revision, values };
 }

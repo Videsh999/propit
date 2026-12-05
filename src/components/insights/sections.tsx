@@ -146,7 +146,7 @@ export function Developers({ developers }: { developers: InsightsDeveloper[] }) 
               </span>
               <h3 className="mt-3.5 text-[15px] font-medium text-ink">{d.name}</h3>
               <p className="tnum mt-0.5 text-[12px] text-faint">
-                Since {d.establishedYear} · {d.projectsDelivered} delivered
+                {d.profileOnly ? "Developer profile" : `Since ${d.establishedYear} · ${d.projectsDelivered} delivered`}
               </p>
               <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-muted">{d.about}</p>
               <p className="tnum mt-3 text-[12px] text-accent">{d.projectCount} live on PropIT</p>

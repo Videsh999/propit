@@ -70,6 +70,7 @@ const POSSESSION_LABELS: Record<string, string> = {
 export const possessionLabel = (t: string) => POSSESSION_LABELS[t] ?? t;
 
 const PROJECT_STATUS_LABELS: Record<string, string> = {
+  unknown: "Construction status unavailable",
   new_launch: "Just launched",
   under_construction: "Under construction",
   ready: "Ready to move",
@@ -102,4 +103,8 @@ export function stockLabel(status?: string, observedOn?: string, now = Date.now(
     return "Availability unconfirmed";
   }
   return `${status.charAt(0).toUpperCase()}${status.slice(1).replaceAll("_"," ")} · updated ${observedOn}`;
+}
+
+export function projectPriceLabel(price: number): string {
+  return price > 0 ? `From ${formatPrice(price)}` : "Pricing not yet provided";
 }

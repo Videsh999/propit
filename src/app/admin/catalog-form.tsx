@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { catalogOperationLabels, type CatalogKind, type CatalogOperation, type CatalogRecord } from "@/lib/operations/catalog-schema";
+import { ProjectPublicFields } from "@/components/project/project-public-fields";
 import { saveCatalog } from "./catalog-actions";
 import styles from "./workspace.module.css";
 
@@ -49,12 +50,14 @@ export function CatalogForm({ kind, operation, record, developerId, developers =
         <label>Regulatory reference
           <input name="regulatoryReference" maxLength={120} defaultValue={record?.regulatory_reference ?? ""} />
         </label>
+        <ProjectPublicFields details={record?.public_details} />
       </>}
       <label>Description
         <textarea name="description" maxLength={2000} rows={4} defaultValue={record?.description} />
       </label>
       {record?.status === "approved" && <p>Saving returns this approved record to draft for another review.</p>}
     </>}
+    {operation==="archive" && <label><input name="confirm" type="checkbox" required />Confirm withdrawal from active discovery.</label>}
     <button className={styles.primary} disabled={pending}>{pending ? "Saving…" : catalogOperationLabels[operation]}</button>
     {state.message && <p role="status">{state.message}</p>}
   </form>;

@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { apiError, checkSameOrigin, HttpError, readJson } from "@/lib/api/http";
+import { apiError, HttpError, readJson } from "@/lib/api/http";
 import { serviceDatabase } from "@/lib/supabase/admin";
 import { can, staffSession } from "@/lib/operations/server";
-import { detectMediaMime, MEDIA_MAX_BYTES, safeOriginalFilename } from "@/lib/media/validation";
+import { processMediaUpload } from "@/lib/media/upload";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,114 +44,8 @@ export async function GET(request: Request) {
   } catch (error) { return apiError(error); }
 }
 
-const categories = ["property_photo", "project_photo", "developer_logo", "developer_cover", "architectural_render", "master_plan", "floor_plan", "brochure", "property_video", "construction_photo", "locality_photo", "verification_document", "business_document", "supporting_document"] as const;
-const fieldsSchema = z.object({
-  category: z.enum(categories), classification: z.enum(["photograph", "developer_render", "conceptual_illustration", "document", "video"]),
-  targetType: z.enum(["property", "project", "developer"]).optional().or(z.literal("")), targetId: z.string().uuid().optional().or(z.literal("")),
-  role: z.enum(["cover", "gallery", "floor_plan", "brochure", "logo", "construction", "other"]).default("gallery"),
-  order: z.coerce.number().int().min(0).max(500).default(0), caption: z.string().max(240).default(""), altText: z.string().max(500).default(""),
-  sourceReference: z.string().max(1000).default(""), usageRights: z.string().max(1000).default(""),
-  replaceAssetId: z.uuid().optional().or(z.literal("")),
-  roomTag: z.string().max(80).default(""),
-});
-
 export async function POST(request: Request) {
-  let sessionId: string | undefined;
-  let objectBucket: string | undefined;
-  let actorId: string | undefined;
-  const uploadedPaths: string[] = [];
-  try {
-    checkSameOrigin(request);
-    const session = await staffSession();
-    if (session.state !== "staff" || !can(session, "media.write")) throw new HttpError(403, "Media upload access is required.", "forbidden");
-    const length = request.headers.get("content-length");
-    if (length && (!/^\d+$/.test(length) || Number(length) > MEDIA_MAX_BYTES + 64_000)) throw new HttpError(413, "Files must be 20 MB or smaller.", "file_too_large");
-    const form = await request.formData();
-    const file = form.get("file");
-    if (!(file instanceof File) || file.size < 1 || file.size > MEDIA_MAX_BYTES) throw new HttpError(413, "Choose a file between 1 byte and 20 MB.", "file_too_large");
-    const fields = fieldsSchema.parse(Object.fromEntries(["category", "classification", "targetType", "targetId", "role", "order", "caption", "altText", "sourceReference", "usageRights", "replaceAssetId", "roomTag"].map(key => [key, form.get(key) ?? undefined])));
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const detected = detectMediaMime(bytes);
-    if (!detected || detected !== file.type) throw new HttpError(415, "The file contents do not match a supported image, PDF or MP4 type.", "invalid_file_signature");
-    const filename = safeOriginalFilename(file.name);
-    const { data: userData, error: userError } = await session.database.auth.getUser();
-    if (userError || !userData.user) throw new HttpError(401, "Sign in again to upload media.", "unauthenticated");
-    actorId = userData.user.id;
-    const { data: authorization, error: startError } = await session.database.rpc("admin_media_upload_start", {
-      fields: { ...fields, targetType: fields.targetType || null, targetId: fields.targetId || null, filename, mimeType: detected, size: bytes.byteLength },
-    });
-    rpcError(startError, "Upload authorization");
-    if (!authorization?.id || !authorization?.bucket || !authorization?.path) throw new HttpError(503, "Upload authorization was incomplete.", "upload_session_failed");
-    const uploadSessionId: string = authorization.id;
-    const uploadBucket: string = authorization.bucket;
-    sessionId = uploadSessionId; objectBucket = uploadBucket;
-    const storage = serviceDatabase().storage;
-    const originalHash = createHash("sha256").update(bytes).digest("hex");
-    const { error: uploadError } = await storage.from(uploadBucket).upload(authorization.path, bytes, { contentType: detected, upsert: false });
-    if (uploadError) throw new HttpError(503, "The private upload could not be saved.", "storage_upload_failed");
-    uploadedPaths.push(authorization.path);
-
-    const { data: stored, error: downloadError } = await storage.from(uploadBucket).download(authorization.path);
-    if (downloadError || !stored) throw new HttpError(503, "The uploaded object could not be verified.", "storage_verify_failed");
-    const verifiedBytes = new Uint8Array(await stored.arrayBuffer());
-    if (verifiedBytes.byteLength !== bytes.byteLength || createHash("sha256").update(verifiedBytes).digest("hex") !== originalHash || detectMediaMime(verifiedBytes) !== detected) {
-      throw new HttpError(409, "The stored file did not match the upload.", "storage_integrity_failed");
-    }
-
-    const variants: Array<Record<string, unknown>> = [];
-    let width: number | undefined, height: number | undefined;
-    if (detected.startsWith("image/")) {
-      const sharp = (await import("sharp")).default;
-      const input = sharp(Buffer.from(verifiedBytes), { limitInputPixels: 50_000_000, failOn: "error" });
-      const metadata = await input.metadata();
-      if (!metadata.width || !metadata.height || metadata.width * metadata.height > 50_000_000) throw new HttpError(415, "This image has invalid or excessive dimensions.", "invalid_image_dimensions");
-      width = metadata.width; height = metadata.height;
-      const specs = [{ role: "thumbnail", width: 480 }, { role: "card", width: 960 }, { role: "gallery", width: 1920 }];
-      for (const spec of specs) {
-        const converted = await sharp(Buffer.from(verifiedBytes), { limitInputPixels: 50_000_000, failOn: "error" })
-          .rotate().resize({ width: spec.width, height: spec.width, fit: "inside", withoutEnlargement: true })
-          .webp({ quality: 82, effort: 4 }).toBuffer({ resolveWithObject: true });
-        const path = `variants/${uploadSessionId}/${spec.role}.webp`;
-        const { error } = await storage.from(uploadBucket).upload(path, converted.data, { contentType: "image/webp", upsert: false });
-        if (error) throw new HttpError(503, "An image variant could not be processed.", "image_processing_failed");
-        uploadedPaths.push(path);
-        variants.push({ role: spec.role, bucket: uploadBucket, path, mimeType: "image/webp", width: converted.info.width, height: converted.info.height,
-          byteSize: converted.data.byteLength, checksum: createHash("sha256").update(converted.data).digest("hex") });
-      }
-    } else if (detected === "video/mp4") {
-      const path = `variants/${uploadSessionId}/gallery.mp4`;
-      const { error } = await storage.from(uploadBucket).upload(path, verifiedBytes, { contentType: detected, upsert: false });
-      if (error) throw new HttpError(503, "The video preview could not be prepared.", "video_processing_failed");
-      uploadedPaths.push(path);
-      variants.push({ role: "gallery", bucket: objectBucket, path, mimeType: detected, byteSize: verifiedBytes.byteLength,
-        checksum: originalHash });
-    } else if (detected === "application/pdf") {
-      const publicDocument = ["floor_plan", "master_plan", "brochure"].includes(fields.category);
-      const privateDocument = ["verification_document", "business_document", "supporting_document"].includes(fields.category);
-      if (!publicDocument && !privateDocument) {
-        throw new HttpError(415, "PDFs are supported for floor plans, master plans and brochures.", "invalid_document_category");
-      }
-      if (publicDocument) variants.push({ role: "gallery", bucket: objectBucket, path: authorization.path, mimeType: detected,
-        byteSize: verifiedBytes.byteLength, checksum: originalHash });
-    }
-
-    const { data: assetId, error: completeError } = await serviceDatabase().rpc("admin_media_upload_complete", {
-      session_key: uploadSessionId, actor: userData.user.id,
-      verified: { mimeType: detected, byteSize: verifiedBytes.byteLength, checksum: originalHash, width: width ?? null, height: height ?? null, variants },
-    });
-    rpcError(completeError, "Upload finalization");
-    revalidatePath("/admin/media");
-    return Response.json({ id: assetId, status: "pending_review" }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) {
-    if (sessionId && objectBucket) {
-      try {
-        const service = serviceDatabase();
-        if (uploadedPaths.length) await service.storage.from(objectBucket).remove(uploadedPaths);
-        if (actorId) await service.rpc("admin_media_upload_failed", { session_key: sessionId, actor: actorId });
-      } catch { /* Keep the original failure; expired upload sessions are not usable. */ }
-    }
-    return apiError(error);
-  }
+  return processMediaUpload(request);
 }
 
 const actionSchema = z.discriminatedUnion("intent", [

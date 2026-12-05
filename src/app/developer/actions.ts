@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { projectPublicDetailsFromForm } from "@/lib/operations/project-public-details";
 import { serverDatabase } from "@/lib/supabase/server";
 
 const applicationSchema = z.object({
@@ -68,7 +69,9 @@ export async function submitDeveloperChange(form: FormData) {
       description:z.string().trim().max(2000),regulatoryReference:z.string().trim().max(120),
     }).safeParse(Object.fromEntries(form));
     if(!project.success || (kind==="project_revision" && !projectId)) redirect(returnPath+"&error=fields");
-    payload={...project.data,...(projectId ? {projectId} : {})};
+    let publicDetails;
+    try { publicDetails=projectPublicDetailsFromForm(form); } catch { redirect(returnPath+"&error=fields"); }
+    payload={...project.data,...(projectId ? {projectId} : {}),...(publicDetails ? {publicDetails} : {})};
   } else if(form.get("structured")==="observation" && (kind==="price_observation" || kind==="availability_observation")) {
     const observation=z.object({
       projectId:z.uuid(),unitId:z.uuid(),observedOn:z.iso.date(),source:z.string().trim().min(2).max(240),

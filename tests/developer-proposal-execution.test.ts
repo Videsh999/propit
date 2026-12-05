@@ -257,3 +257,237 @@ test("ownership transfer requires both parties, recent MFA and an eligible admin
     await db.close();
   }
 });
+
+test("developer creation imports, standalone project publication and withdrawal keep a stable public identity", async () => {
+  const {db,owner,reviewer,writer,outsider,org,project,scalar,id,session}=await fixture();
+  try {
+    const generated=generate();
+    const locality=generated.localities[0];
+    const snapshot=catalogSchema.parse({city:HYDERABAD,localities:generated.localities,developers:[],projects:[],properties:[],pois:[]});
+    await db.query("insert into public.catalog_snapshots(city_slug,payload,source_name,published) values('hyderabad',$1,'Local project test',true)",[snapshot]);
+    const readPublic=async()=>catalogSchema.parse(await scalar<unknown>("(select payload from public.catalog_snapshots where published)"));
+    const importPreview=(key:string|null,payload:object)=>scalar<{checksum:string;rows:unknown[];errors:{reason:string}[]}>(
+      "public.developer_bulk_inventory_preview($1,$2,$3)",[org,key,payload]);
+    const submit=async (payload:object,submission?:Proposal)=>{
+      await session(owner);
+      return scalar<Proposal>("public.developer_submission_write($1,$2,$3,'bulk_inventory',$4,'submit')",
+        [org,submission?.id ?? null,submission?.revision ?? 0,payload]);
+    };
+    const approve=async (proposal:Proposal, decision="approved")=>{
+      await session(reviewer,"aal2");
+      const result=await scalar<Proposal>("public.admin_developer_submission_review($1,$2,$3,'Local synthetic review',$4)",
+        [proposal.id,proposal.revision,decision,proposal.checksum]);
+      return {...result,checksum:proposal.checksum};
+    };
+    const apply=(proposal:Proposal)=>scalar<Result & {result?:{records:{projectId:string;unitId?:string}[]}}>(
+      "public.admin_execute_developer_proposal($1,$2,$3,'apply')",[proposal.id,proposal.revision,proposal.checksum]);
+    const publish=(key:string,revision:number)=>scalar<{status:string;slug:string;snapshotId:string}>("public.admin_project_publication($1,$2)",[key,revision]);
+    const catalogueWrite=(operation:string,key:string,revision:number,fields?:object)=>
+      scalar<string>("public.admin_catalog_write('project',$1,$2,$3,$4)",[operation,key,revision,fields ?? null]);
+    const stamp={filename:"projects.csv",sha256:"c".repeat(64)};
+    const initialProject={rowNumber:2,name:"Synthetic Spring Court",description:"An independently published synthetic project.",
+      locality:locality.name,externalId:"P-01",sourceReference:"PRIVATE builder source information",
+      publicDetails:{address:"Synthetic Main Road",lat:locality.center.lat,lng:locality.center.lng,constructionStatus:"upcoming",phases:["First phase"],privateNote:"DO NOT PUBLISH"}};
+    const request={projectId:null,mode:"csv_projects",csv:stamp,csvRows:[initialProject]};
+    await session(outsider);
+    await assert.rejects(importPreview(null,request),{code:"42501"});
+    await session(owner);
+    const duplicate=await importPreview(null,{...request,csvRows:[initialProject,{...initialProject,rowNumber:3}]});
+    assert.equal(duplicate.errors.length,1);
+    const bad=await importPreview(null,{...request,csvRows:[{...initialProject,name:""}]});
+    assert.equal(bad.errors.length,1);
+    const preview=await importPreview(null,request);
+    assert.equal(preview.errors.length,0);
+    const submitted=await submit({...request,previewChecksum:preview.checksum});
+    const returned=await approve(submitted,"changes_requested");
+    const corrected={...request,csv:{...stamp,sha256:"d".repeat(64)},csvRows:[{...initialProject,description:"Corrected public project description."}]};
+    await session(owner);
+    const correctedPreview=await importPreview(null,corrected);
+    const resubmitted=await submit({...corrected,previewChecksum:correctedPreview.checksum},returned);
+    assert.equal(resubmitted.id,submitted.id);
+    assert.ok(resubmitted.revision>submitted.revision);
+    await session(reviewer,"aal2");
+    await assert.rejects(apply(submitted),{code:"P0004"});
+    const approved=await approve(resubmitted);
+    await session(writer,"aal2");
+    const applied=await apply(approved);
+    assert.equal(applied.status,"applied");
+    const newProject=applied.result!.records[0].projectId;
+    assert.equal((await apply(approved)).result!.records[0].projectId,newProject);
+    assert.equal((await readPublic()).projects.length,0);
+    await session(reviewer,"aal2");
+    await assert.rejects(publish(newProject,1),{code:"P0004"}); // Authoritative project still requires its own catalogue approval.
+    await session(writer,"aal2");
+    await catalogueWrite("submit",newProject,1);
+    await session(reviewer,"aal2");
+    await catalogueWrite("review",newProject,2);
+    await catalogueWrite("approve",newProject,3);
+    await session(owner);
+    await assert.rejects(publish(newProject,4),{code:"42501"});
+    await session(reviewer,"aal1");
+    await assert.rejects(publish(newProject,4),{code:"42501"});
+    await session(reviewer,"aal2");
+    const publication=await publish(newProject,4);
+    assert.equal(publication.status,"published");
+    assert.equal((await publish(newProject,4)).snapshotId,publication.snapshotId);
+    const publicData=await readPublic();
+    assert.equal(publicData.projects.length,1);
+    assert.equal(publicData.properties.length,0);
+    assert.equal(publicData.projects[0].priceMin,0);
+    assert.equal(publicData.projects[0].inventoryUnknown,true);
+    assert.equal(publicData.projects[0].localityId,locality.id);
+    assert.equal(publicData.projects[0].developerId,publicData.developers[0].id);
+    assert.equal(publicData.projects[0].publishedRevision,4);
+    assert.equal(publicData.projects[0].description,"Corrected public project description.");
+    const rawSnapshot=await scalar<unknown>("(select payload from public.catalog_snapshots where published)");
+    assert.doesNotMatch(JSON.stringify(rawSnapshot),/PRIVATE|DO NOT PUBLISH|sourceReference/);
+
+    await session(owner);
+    assert.equal((await importPreview(null,request)).errors.length,1);
+    const cancellable={...request,csvRows:[{...initialProject,name:"Cancelled project",externalId:"P-02"}]};
+    const toCancel=await submit({...cancellable,previewChecksum:(await importPreview(null,cancellable)).checksum});
+    assert.equal((await scalar<Proposal>("public.developer_submission_write($1,$2,$3,'bulk_inventory',$4,'cancel')",
+      [org,toCancel.id,toCancel.revision,{projectId:null,mode:"csv_projects"}])).status,"cancelled");
+    const cancelled=await scalar<{submissions:{id:string;status:string;payload:{csv:{filename:string}}}[]}>("public.developer_submission_read($1,0)",[org]);
+    assert.equal(cancelled.submissions.find(item=>item.id===toCancel.id)?.payload.csv.filename,"projects.csv");
+
+    await db.exec("reset role");
+    const tower=await id("insert into propit_ops.project_towers(project_id,name,created_by) values($1,'A',$2) returning id",[newProject,owner]);
+    await id("insert into propit_ops.project_floors(project_id,tower_id,floor_number,created_by) values($1,$2,4,$3) returning id",[newProject,tower,owner]);
+    const today=await scalar<string>("(now() at time zone 'Asia/Kolkata')::date::text");
+    const unitRow={rowNumber:2,externalId:"U-01",towerName:"A",floorNumber:4,unitNumber:"401",configuration:"3 BHK",carpetSqft:1050,
+      builtUpSqft:1200,saleableSqft:1300,askingPrice:12000000,availability:"available",observedOn:today,sourceReference:"Synthetic unit workbook"};
+    const units={projectId:newProject,mode:"csv_units",csv:{filename:"units.csv",sha256:"e".repeat(64)},csvRows:[unitRow]};
+    await session(owner);
+    assert.equal((await importPreview(project,{...units,projectId:project})).errors.length,1);
+    assert.equal((await importPreview(newProject,{...units,csvRows:[{...unitRow,floorNumber:55}]})).errors.length,1);
+    const unitApproval=await approve(await submit({...units,previewChecksum:(await importPreview(newProject,units)).checksum}));
+    await session(writer,"aal2");
+    const unit= (await apply(unitApproval)).result?.records[0].unitId;
+    assert.ok(unit);
+    await session(owner);
+    assert.equal((await importPreview(newProject,units)).errors.length,1);
+    assert.equal((await readPublic()).properties.length,0);
+
+    await db.exec("reset role");
+    const linked=await id(`insert into propit_ops.properties(project_id,unit_id,title,address,latitude,longitude,price,area,bedrooms,bathrooms,
+      listing_type,property_type,possession,available_on,image_url,description,amenities,source_reference,status,published_revision)
+      values($1,$2,'Synthetic listing','Hyderabad',$3,$4,12000000,1050,2,2,'buy','apartment','ready',$5,
+      'https://example.test/listing.webp','','{}','Private reference','approved',null) returning id`,[
+        newProject,unit,locality.center.lat,locality.center.lng,today]);
+    await session(reviewer,"aal2");
+    await scalar("public.admin_property_write('publish',$1,1,null)",[linked]);
+    assert.equal((await readPublic()).properties[0].projectId,publicData.projects[0].id);
+    await db.exec("reset role");
+    const owningDeveloper=await scalar<string>("(select developer_id from propit_ops.projects where id=$1)",[newProject]);
+    await session(writer,"aal2");
+    await catalogueWrite("edit",newProject,4,{developerId:owningDeveloper,name:"Renamed Spring Court",locality:locality.name,description:"Replacement public revision."});
+    assert.equal((await readPublic()).projects[0].name,initialProject.name);
+    await catalogueWrite("submit",newProject,5);
+    await session(reviewer,"aal2");
+    await catalogueWrite("approve",newProject,6);
+    await assert.rejects(publish(newProject,4),{code:"P0004"});
+    const replaced=await publish(newProject,7);
+    assert.equal(replaced.slug,publication.slug);
+    const replacement=await readPublic();
+    assert.equal(replacement.projects[0].id,publicData.projects[0].id);
+    assert.equal(replacement.projects[0].name,"Renamed Spring Court");
+    assert.equal(replacement.properties.length,1);
+
+    await session(writer,"aal2");
+    await catalogueWrite("edit",newProject,7,{developerId:owningDeveloper,name:"Incomplete revision",locality:locality.name,
+      description:"Working revision missing location details.",publicDetails:{}});
+    await catalogueWrite("submit",newProject,8);
+    await session(reviewer,"aal2");
+    await catalogueWrite("approve",newProject,9);
+    assert.equal((await publish(newProject,10)).status,"blocked");
+    assert.equal((await readPublic()).projects[0].publishedRevision,7);
+    await catalogueWrite("archive",newProject,10);
+    const archived=await readPublic();
+    assert.equal(archived.projects.length,0);
+    assert.equal(archived.properties.length,0);
+    assert.equal(await scalar<number>("(select count(*)::int from public.catalog_snapshots)"),1,"only the current snapshot is readable");
+    await db.exec("reset role");
+    await assert.rejects(scalar("public.publish_catalog($1)",[replaced.snapshotId]),{code:"23514"});
+    assert.equal((await readPublic()).projects.length,0,"rejected activation leaves the withdrawal snapshot live");
+    await session(owner);
+    const owned=await scalar<{withdrawn:boolean;history:unknown[]}>("public.developer_project_publication($1,$2)",[org,newProject]);
+    assert.equal(owned.withdrawn,true);
+    assert.equal(owned.history.length,3);
+    const notifications=await scalar<{event:string}[]>("public.developer_notification_list($1,null)",[org]);
+    assert.ok(notifications.some(notice=>notice.event==="project_published"));
+    assert.ok(notifications.some(notice=>notice.event==="project_archived"));
+    assert.ok(notifications.some(notice=>notice.event==="project_publication_failed"));
+    assert.equal(notifications.filter(notice=>notice.event==="project_quality_issue").length,1,
+      "rechecking the same open quality issue does not notify again");
+    await session(outsider);
+    await assert.rejects(scalar("public.developer_project_publication($1,$2)",[org,newProject]),{code:"42501"});
+
+    await session(reviewer,"aal2");
+    await catalogueWrite("restore",newProject,11);
+    await assert.rejects(publish(newProject,12),{code:"P0004"});
+    await session(writer,"aal2");
+    await catalogueWrite("edit",newProject,12,{developerId:owningDeveloper,name:"Restored Spring Court",locality:locality.name,
+      description:"Restored synthetic project.",publicDetails:{...initialProject.publicDetails,sourceReference:"Private restoration evidence"}});
+    await catalogueWrite("submit",newProject,13);
+    await session(reviewer,"aal2");
+    await catalogueWrite("approve",newProject,14);
+    assert.equal((await publish(newProject,15)).slug,publication.slug);
+    assert.equal((await readPublic()).properties.length,0,"restoring a project does not republish withdrawn listings");
+  } finally {
+    await db.close();
+  }
+});
+
+test("developer media sessions are project-scoped and documents keep private revision history", async () => {
+  const {db,owner,reviewer,administrator,outsider,org,project,scalar,session}=await fixture();
+  try {
+    const fields={category:"supporting_document",classification:"document",targetType:"project",targetId:project,
+      filename:"synthetic-private.pdf",mimeType:"application/pdf",size:100,role:"other",sourceReference:"Synthetic document"};
+    const start=(values:object,organization=org)=>scalar<{id:string;bucket:string;path:string}>("public.developer_media_upload_start($1,$2)",[organization,values]);
+    const complete=async (upload:{id:string},actor:string)=> {
+      await db.exec("reset role; set role service_role");
+      return scalar<string>("public.admin_media_upload_complete($1,$2,$3)",
+        [upload.id,actor,{mimeType:"application/pdf",byteSize:100,checksum:"b".repeat(64),variants:[]}]);
+    };
+    await session(outsider);
+    await assert.rejects(start(fields),{code:"42501"});
+    await session(owner);
+    await assert.rejects(start({...fields,classification:"photograph"}),{code:"22023"});
+    const upload=await start(fields);
+    assert.equal(upload.bucket,"propit-private-documents");
+    assert.ok(upload.path.startsWith("documents/"));
+    await assert.rejects(scalar("public.admin_media_upload_complete($1,$2,$3)",[upload.id,owner,{}]),{code:"42501"});
+    const asset=await complete(upload,owner);
+    assert.equal(await scalar<boolean>("public.admin_media_claim_upload_cleanup($1,$2)",[upload.id,owner]),false);
+    await session(reviewer,"aal2");
+    await scalar("public.admin_media_review($1,'request_changes',1,'Provide a clearer synthetic scan')",[asset]);
+    await session(outsider);
+    await assert.rejects(scalar("public.developer_media_location($1,'project',$2,$3,null)",[org,project,asset]),{code:"42501"});
+    await session(owner);
+    const pending=await scalar<{assets:{correction:string;current_version:number;versions:{version:number}[]}[]}>("public.developer_media_workspace($1,'project',$2,true)",[org,project]);
+    assert.equal(pending.assets[0].correction,"Provide a clearer synthetic scan");
+    await assert.rejects(start({...fields,replaceAssetId:asset,expectedVersion:2}),{code:"42501"});
+    const replacement=await start({...fields,replaceAssetId:asset,expectedVersion:1,expiryDate:"2030-01-01"});
+    assert.equal(await complete(replacement,owner),asset);
+    await session(owner);
+    const next=await scalar<{assets:{published_version:number|null;expiry_date:string;versions:{version:number}[]}[]}>("public.developer_media_workspace($1,'project',$2,true)",[org,project]);
+    assert.equal(next.assets[0].published_version,null);
+    assert.equal(next.assets[0].expiry_date,"2030-01-01");
+    assert.deepEqual(next.assets[0].versions.map(version=>version.version),[2,1]);
+    assert.equal((await scalar<{bucket:string}>("public.developer_media_location($1,'project',$2,$3,1)",[org,project,asset])).bucket,"propit-private-documents");
+    await session(reviewer,"aal2");
+    await assert.rejects(scalar("public.admin_media_publish_prepare($1)",[asset]),{code:"42501"});
+    await session(administrator);
+    const later=await start(fields);
+    await session(owner);
+    await scalar("public.team_change($1,$2,'suspend',null,null,1)",[org,administrator]);
+    await assert.rejects(complete(later,administrator),{code:"42501"});
+    assert.equal(await scalar<boolean>("public.admin_media_claim_upload_cleanup($1,$2)",[later.id,administrator]),true);
+    assert.equal(await scalar<boolean>("public.admin_media_claim_upload_cleanup($1,$2)",[later.id,administrator]),false);
+    await db.exec("reset role");
+    assert.equal(await scalar<number>("(select count(*)::int from propit_ops.media_assets where organization_id=$1)",[org]),1);
+  } finally {
+    await db.close();
+  }
+});

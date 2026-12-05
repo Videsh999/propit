@@ -34,7 +34,7 @@ export function ProjectIndex({ projects, leadIds }: { projects: IndexProject[]; 
       (!term || `${project.name} ${project.developerName} ${project.localityName}`.toLowerCase().includes(term))
       && (!filters.status || project.status === filters.status)
       && (!filters.configuration || project.configurations.includes(filters.configuration))
-      && (!filters.budget || project.priceMin <= Number(filters.budget))
+      && (!filters.budget || (project.priceMin > 0 && project.priceMin <= Number(filters.budget)))
       && (!filters.rera || project.reraVerified),
     );
   }, [projects, filters.query, filters.status, filters.configuration, filters.budget, filters.rera]);
@@ -51,7 +51,7 @@ export function ProjectIndex({ projects, leadIds }: { projects: IndexProject[]; 
   const matches = useMemo(() => {
     const ranks = new Map(leadIds.map((id, index) => [id, index]));
     return eligible.filter((project) => !filters.locality || project.localitySlug === filters.locality)
-      .sort((a, b) => sort === "price_asc" ? a.priceMin - b.priceMin : sort === "price_desc" ? b.priceMin - a.priceMin
+      .sort((a, b) => sort === "price_asc" ? (a.priceMin || Infinity) - (b.priceMin || Infinity) : sort === "price_desc" ? (b.priceMin || -Infinity) - (a.priceMin || -Infinity)
         : (ranks.get(a.id) ?? leadIds.length) - (ranks.get(b.id) ?? leadIds.length) || a.name.localeCompare(b.name));
   }, [eligible, leadIds, filters.locality, sort]);
 

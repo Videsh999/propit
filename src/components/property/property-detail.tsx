@@ -209,7 +209,7 @@ export function PropertyDetail({
                 <div className="min-w-0">
                   <h3 className="text-[15px] font-medium text-ink">{developer.name}</h3>
                   <p className="tnum text-[12px] text-faint">
-                    Since {developer.establishedYear} · {developer.projectsDelivered} projects delivered
+                    {developer.profileOnly ? "Developer profile" : `Since ${developer.establishedYear} · ${developer.projectsDelivered} projects delivered`}
                   </p>
                   <p className="mt-2 text-[13px] leading-relaxed text-muted">{developer.about}</p>
                 </div>
