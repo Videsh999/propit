@@ -225,8 +225,67 @@ test("catalogue records require MFA, independent review and current revisions", 
     ]);
     await session(actor.operator);
     assert.equal((await publicSnapshot()).id,first.id,"publishing media alone cannot bypass property revision review");
+
+    const replacementSession=(await db.query<{value:{id:string}}>("select public.admin_media_upload_start($1::jsonb) as value",[
+      JSON.stringify({replaceAssetId:completed,category:"property_photo",classification:"photograph",filename:"replacement-home.png",mimeType:"image/png",size:4,
+        caption:"Updated balcony",altText:"Updated balcony facing the garden",sourceReference:"Owner supplied",usageRights:"Permission recorded"}),
+    ])).rows[0].value;
+    await db.exec("set role service_role");
+    await db.query("select public.admin_media_upload_complete($1,$2,$3::jsonb)",[replacementSession.id,actor.operator,JSON.stringify({mimeType:"image/png",byteSize:4,checksum:"c".repeat(64),width:2,height:2,
+      variants:[{role:"gallery",bucket:"propit-media-incoming",path:`variants/${replacementSession.id}/gallery.webp`,mimeType:"image/webp",width:2,height:2,byteSize:4,checksum:"d".repeat(64)}]})]);
+    await session(actor.operator);
+    const versionState=(await db.query<{value:{asset:{currentVersion:number;publishedVersion:number;publicationStatus:string}}}>("select public.admin_media_detail($1) as value",[completed])).rows[0].value.asset;
+    assert.deepEqual({current_version:versionState.currentVersion,published_version:versionState.publishedVersion,publication_status:versionState.publicationStatus},
+      {current_version:2,published_version:1,publication_status:"published"},"pending replacement must leave the previous version live");
+    assert.deepEqual((await publicSnapshot()).payload.properties[0].images,[],"pending replacement must not add an unapproved image to the public listing");
+    await session(actor.reviewer);
+    await db.query("select public.admin_media_review($1,'approve',2,'')",[completed]);
+    await session(actor.operator);
+    const replacementPrepared=(await db.query<{value:{version:number}}>("select public.admin_media_publish_prepare($1) as value",[completed])).rows[0].value;
+    assert.equal(replacementPrepared.version,2);
+    const replacementPath=`media/${completed}/v2/gallery.webp`;
+    await db.exec("set role service_role");
+    await db.query("select public.admin_media_publish_complete($1,$2,$3::jsonb)",[completed,actor.operator,JSON.stringify([
+      {role:"gallery",path:replacementPath,url:`https://storage.example/${replacementPath}`,mimeType:"image/webp"},
+    ])]);
+    await session(actor.operator);
+    const publishedState=(await db.query<{value:{asset:{publishedVersion:number}}}>("select public.admin_media_detail($1) as value",[completed])).rows[0].value.asset;
+    assert.equal(publishedState.publishedVersion,2);
+    const floorPlanSession=(await db.query<{value:{id:string}}>("select public.admin_media_upload_start($1::jsonb) as value",[
+      JSON.stringify({category:"floor_plan",classification:"document",targetType:"property",targetId:propertyId,role:"floor_plan",filename:"floor-plan.pdf",mimeType:"application/pdf",size:5,
+        caption:"Approved floor plan",altText:"Floor plan document",roomTag:"Floor plan",sourceReference:"Builder supplied",usageRights:"Permission recorded"}),
+    ])).rows[0].value;
+    await db.exec("set role service_role");
+    const floorPlanId=(await db.query<{id:string}>("select public.admin_media_upload_complete($1,$2,$3::jsonb) as id",[
+      floorPlanSession.id,actor.operator,JSON.stringify({mimeType:"application/pdf",byteSize:5,checksum:"8".repeat(64),variants:[
+        {role:"gallery",bucket:"propit-private-documents",path:`incoming/${actor.operator}/${floorPlanSession.id}/original`,mimeType:"application/pdf",byteSize:5,checksum:"8".repeat(64)},
+      ]}),
+    ])).rows[0].id;
+    await session(actor.reviewer);
+    await db.query("select public.admin_media_review($1,'approve',1,'')",[floorPlanId]);
+    await session(actor.operator);
+    const floorPlanPrepared=(await db.query<{value:{version:number}}>("select public.admin_media_publish_prepare($1) as value",[floorPlanId])).rows[0].value;
+    assert.equal(floorPlanPrepared.version,1);
+    const floorPlanPath=`media/${floorPlanId}/v1/gallery.pdf`;
+    await db.exec("set role service_role");
+    await db.query("select public.admin_media_publish_complete($1,$2,$3::jsonb)",[floorPlanId,actor.operator,JSON.stringify([
+      {role:"gallery",path:floorPlanPath,url:`https://storage.example/${floorPlanPath}`,mimeType:"application/pdf"},
+    ])]);
+    await session(actor.operator);
+    const rejectedSession=(await db.query<{value:{id:string}}>("select public.admin_media_upload_start($1::jsonb) as value",[
+      JSON.stringify({replaceAssetId:completed,category:"property_photo",classification:"photograph",filename:"rejected-replacement.png",mimeType:"image/png",size:4,
+        caption:"Unapproved replacement",altText:"Unapproved replacement",sourceReference:"Owner supplied",usageRights:"Permission recorded"}),
+    ])).rows[0].value;
+    await db.exec("set role service_role");
+    await db.query("select public.admin_media_upload_complete($1,$2,$3::jsonb)",[rejectedSession.id,actor.operator,JSON.stringify({mimeType:"image/png",byteSize:4,checksum:"e".repeat(64),width:2,height:2,
+      variants:[{role:"gallery",bucket:"propit-media-incoming",path:`variants/${rejectedSession.id}/gallery.webp`,mimeType:"image/webp",width:2,height:2,byteSize:4,checksum:"f".repeat(64)}]})]);
+    await session(actor.reviewer);
+    await db.query("select public.admin_media_review($1,'reject',3,'Replacement image does not match the property.')",[completed]);
+    await session(actor.operator);
+    assert.equal((await db.query<{value:{asset:{publishedVersion:number;currentVersion:number;publicationStatus:string}}}>("select public.admin_media_detail($1) as value",[completed])).rows[0].value.asset.publishedVersion,2,
+      "a rejected replacement must keep the previous published version");
     await property("edit",propertyId,5,{...draft,price:19000000});
-    assert.equal((await publicSnapshot()).payload.properties[0].price,18500000);
+    assert.deepEqual((await publicSnapshot()).payload.properties[0].images,[],"draft edits cannot leak a replacement version");
     await property("submit",propertyId,6);
     await assert.rejects(property("review",propertyId,7),{code:"42501"});
     await session(actor.reviewer);
@@ -237,8 +296,10 @@ test("catalogue records require MFA, independent review and current revisions", 
     const revised=await publicSnapshot();
     assert.equal(revised.payload.properties[0].price,19000000);
     assert.equal(revised.payload.properties[0].id,first.payload.properties[0].id);
-    assert.equal(revised.payload.properties[0].images[0].url,`https://storage.example/${publicPath}`);
-    assert.equal(revised.payload.properties[0].images[0].alt,"Balcony facing the garden");
+    assert.equal(revised.payload.properties[0].images[0].url,`https://storage.example/${replacementPath}`);
+    assert.equal(revised.payload.properties[0].images[0].version,2);
+    assert.equal(revised.payload.properties[0].images[0].alt,"Updated balcony facing the garden");
+    assert.equal(revised.payload.properties[0].floorPlanUrl,`https://storage.example/${floorPlanPath}`);
     await property("archive",propertyId,10);
     assert.equal((await publicSnapshot()).payload.properties.length,0);
     await property("restore",propertyId,11);

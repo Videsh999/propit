@@ -3,15 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { useInView } from "motion/react";
 import {
-  BedDouble, Bath, Car, Compass, Building2, Calendar, MessageCircle, ChevronRight, ChevronLeft, Play, Pause,
+  BedDouble, Bath, Car, Compass, Building2, Calendar, MessageCircle, ChevronRight,
 } from "lucide-react";
 import { FloorPlan } from "@/components/property/floor-plan";
 import { DetailActions } from "@/components/property/detail-actions";
 import { ProjectAmenities } from "@/components/project/project-amenities";
 import { ProjectLocation } from "@/components/project/project-location";
 import { Img } from "@/components/ui/img";
+import { PropertyGallery } from "@/components/property/property-gallery";
 import { QualityBadge, Tag } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDiscovery } from "@/store/discovery";
@@ -40,25 +41,6 @@ export function PropertyDetail({
 }) {
   const { pushRecent, setAssistantOpen, setViewedProperty, anchors } =
     useDiscovery();
-  const [gallery, setGallery] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const galleryRef = useRef<HTMLDivElement>(null);
-  const galleryVisible = useInView(galleryRef, { amount: 0.2 });
-  const reduceMotion = useReducedMotion();
-  const imageCount = property.images.length;
-
-  useEffect(() => {
-    if (!playing || !galleryVisible || reduceMotion || imageCount < 2) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setGallery((index) => (index + 1) % imageCount);
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [playing, galleryVisible, reduceMotion, imageCount]);
-
-  function advancePhoto(direction: number) {
-    setPlaying(false);
-    setGallery((index) => (index + direction + imageCount) % imageCount);
-  }
   const [areaUnit, setAreaUnit] = useState<"ft" | "m">("ft");
   const isPlot = property.propertyType === "plot";
   const isResidential = !isPlot && property.propertyType !== "commercial";
@@ -95,70 +77,15 @@ export function PropertyDetail({
 
   return (
     <article className="pb-10 md:pb-14">
-      {/* Gallery */}
-      <section className="px-5 pt-6 md:px-8">
-        <div className="mx-auto max-w-[1440px]">
-          <nav className="mb-4 flex items-center gap-1.5 text-[12px] text-faint">
-            <Link href="/search" className="hover:text-ink">Search</Link>
-            <ChevronRight size={11} />
-            <Link href={`/locality/${locality.slug}`} className="hover:text-ink">{locality.name}</Link>
-            <ChevronRight size={11} />
-            <span className="truncate text-muted">{property.title}</span>
-          </nav>
-          <div className="mb-4 flex justify-end"><DetailActions kind="property" id={property.id} slug={property.slug} title={property.title} /></div>
-
-          <div ref={galleryRef} className="grid gap-2 md:grid-cols-[2fr_1fr]">
-            <div className="relative">
-            <motion.div
-              key={gallery}
-              initial={gallery === 0 || reduceMotion ? false : { opacity: 0.72, scale: 0.995 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3 }}
-              className="overflow-hidden rounded-[var(--r-lg)] shadow-e2"
-            >
-              <Img
-                src={property.images[gallery]?.url ?? ""}
-                alt={property.images[gallery]?.alt || property.images[gallery]?.caption || `${property.title} — ${property.images[gallery]?.roomTag ?? "photo"}`}
-                seed={property.id + gallery}
-                className="aspect-[16/10] w-full"
-                priority
-                sizes="(max-width: 768px) 100vw, 66vw"
-              />
-            </motion.div>
-            {imageCount > 1 && <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 rounded-b-[var(--r-lg)] bg-gradient-to-t from-black/80 to-transparent p-2.5 pt-8 text-white sm:p-4 sm:pt-9">
-              <p aria-live={playing ? "off" : "polite"} className="truncate text-xs font-medium">
-                {property.images[gallery]?.caption || property.images[gallery]?.roomTag} · {gallery + 1} / {imageCount}
-              </p>
-              <div className="flex shrink-0 gap-1">
-                {!reduceMotion && <button type="button" aria-label={playing ? "Pause photo slideshow" : "Play photo slideshow"}
-                  className="grid size-9 place-items-center rounded-full bg-black/55 hover:bg-black/80" onClick={() => setPlaying(!playing)}>
-                  {playing ? <Pause size={15} /> : <Play size={15} />}
-                </button>}
-                <button type="button" aria-label="Previous photo" className="grid size-9 place-items-center rounded-full bg-black/55 hover:bg-black/80" onClick={() => advancePhoto(-1)}><ChevronLeft size={17} /></button>
-                <button type="button" aria-label="Next photo" className="grid size-9 place-items-center rounded-full bg-black/55 hover:bg-black/80" onClick={() => advancePhoto(1)}><ChevronRight size={17} /></button>
-              </div>
-            </div>}
-            </div>
-            <div className="grid grid-cols-4 gap-2 md:grid-cols-2">
-              {property.images.slice(0, 4).map((img, i) => (
-                <button
-                  key={i}
-                  onClick={() => { setPlaying(false); setGallery(i); }}
-                  aria-pressed={gallery === i}
-                  className={cn(
-                    "overflow-hidden rounded-[var(--r-md)] transition-all duration-[160ms]",
-                    gallery === i ? "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--paper)]" : "opacity-80 hover:opacity-100",
-                  )}
-                  aria-label={`View ${img.caption || img.roomTag}`}
-                >
-                  <Img src={img.url} alt={img.alt || img.caption || `${property.title} — ${img.roomTag}`} seed={property.id + i} className="aspect-[4/3] w-full" sizes="200px" />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <div className="mx-auto max-w-[1440px] px-5 pt-5 md:px-8">
+        <nav className="mb-3 flex items-center gap-1.5 text-[12px] text-faint">
+          <Link href="/search" className="hover:text-ink">Search</Link><ChevronRight size={11} />
+          <Link href={`/locality/${locality.slug}`} className="hover:text-ink">{locality.name}</Link><ChevronRight size={11} />
+          <span className="truncate text-muted">{property.title}</span>
+        </nav>
+        <div className="mb-3 flex justify-end"><DetailActions kind="property" id={property.id} slug={property.slug} title={property.title} /></div>
+      </div>
+      <PropertyGallery title={property.title} images={property.images} />
       <div className="mx-auto mt-8 grid max-w-[1440px] gap-10 px-5 md:px-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <header id="overview" className="scroll-mt-3">

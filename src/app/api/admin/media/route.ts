@@ -21,6 +21,14 @@ export async function GET(request: Request) {
     const session = await staffSession();
     if (session.state !== "staff" || !can(session, "media.read")) throw new HttpError(403, "Media staff access is required.", "forbidden");
     const url = new URL(request.url);
+    const detailId = url.searchParams.get("detail");
+    if (detailId) {
+      const validId = z.uuid().safeParse(detailId);
+      if (!validId.success) throw new HttpError(400, "Choose a valid media record.", "invalid_media_id");
+      const { data, error } = await session.database.rpc("admin_media_detail", { asset_key: validId.data });
+      rpcError(error, "Media detail");
+      return Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const filters = Object.fromEntries(["q", "category", "status", "mimeType", "project", "developer", "property", "from", "to", "page"]
       .map(key => [key, url.searchParams.get(key) ?? ""]));
     if (url.searchParams.get("options") === "1") {
@@ -44,6 +52,8 @@ const fieldsSchema = z.object({
   role: z.enum(["cover", "gallery", "floor_plan", "brochure", "logo", "construction", "other"]).default("gallery"),
   order: z.coerce.number().int().min(0).max(500).default(0), caption: z.string().max(240).default(""), altText: z.string().max(500).default(""),
   sourceReference: z.string().max(1000).default(""), usageRights: z.string().max(1000).default(""),
+  replaceAssetId: z.uuid().optional().or(z.literal("")),
+  roomTag: z.string().max(80).default(""),
 });
 
 export async function POST(request: Request) {
@@ -60,7 +70,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get("file");
     if (!(file instanceof File) || file.size < 1 || file.size > MEDIA_MAX_BYTES) throw new HttpError(413, "Choose a file between 1 byte and 20 MB.", "file_too_large");
-    const fields = fieldsSchema.parse(Object.fromEntries(["category", "classification", "targetType", "targetId", "role", "order", "caption", "altText", "sourceReference", "usageRights"].map(key => [key, form.get(key) ?? undefined])));
+    const fields = fieldsSchema.parse(Object.fromEntries(["category", "classification", "targetType", "targetId", "role", "order", "caption", "altText", "sourceReference", "usageRights", "replaceAssetId", "roomTag"].map(key => [key, form.get(key) ?? undefined])));
     const bytes = new Uint8Array(await file.arrayBuffer());
     const detected = detectMediaMime(bytes);
     if (!detected || detected !== file.type) throw new HttpError(415, "The file contents do not match a supported image, PDF or MP4 type.", "invalid_file_signature");
@@ -116,6 +126,14 @@ export async function POST(request: Request) {
       uploadedPaths.push(path);
       variants.push({ role: "gallery", bucket: objectBucket, path, mimeType: detected, byteSize: verifiedBytes.byteLength,
         checksum: originalHash });
+    } else if (detected === "application/pdf") {
+      const publicDocument = ["floor_plan", "master_plan", "brochure"].includes(fields.category);
+      const privateDocument = ["verification_document", "business_document", "supporting_document"].includes(fields.category);
+      if (!publicDocument && !privateDocument) {
+        throw new HttpError(415, "PDFs are supported for floor plans, master plans and brochures.", "invalid_document_category");
+      }
+      if (publicDocument) variants.push({ role: "gallery", bucket: objectBucket, path: authorization.path, mimeType: detected,
+        byteSize: verifiedBytes.byteLength, checksum: originalHash });
     }
 
     const { data: assetId, error: completeError } = await serviceDatabase().rpc("admin_media_upload_complete", {
@@ -141,6 +159,7 @@ const actionSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("review"), id: z.uuid(), version: z.number().int().positive(), decision: z.enum(["approve", "request_changes", "reject"]), reason: z.string().max(1000).default("") }),
   z.object({ intent: z.literal("link"), id: z.uuid(), targetType: z.enum(["property", "project", "developer"]), targetId: z.uuid(), role: z.enum(["cover", "gallery", "floor_plan", "brochure", "logo", "construction", "other"]), order: z.number().int().min(0).max(500) }),
   z.object({ intent: z.literal("archive"), id: z.uuid(), reason: z.string().min(4).max(1000) }),
+  z.object({ intent: z.literal("restore"), id: z.uuid(), reason: z.string().min(4).max(1000) }),
   z.object({ intent: z.literal("publish"), id: z.uuid() }),
 ]);
 
@@ -161,6 +180,10 @@ export async function PATCH(request: Request) {
       if (!can(session, "media.review")) throw new HttpError(403, "Media review access is required.", "forbidden");
       const { error } = await session.database.rpc("admin_media_archive", { asset_key: body.id, reason_text: body.reason });
       rpcError(error, "Archival");
+    } else if (body.intent === "restore") {
+      if (!can(session, "media.review")) throw new HttpError(403, "Media review access is required.", "forbidden");
+      const { error } = await session.database.rpc("admin_media_restore", { asset_key: body.id, reason_text: body.reason });
+      rpcError(error, "Restore");
     } else {
       if (!can(session, "media.publish")) throw new HttpError(403, "Media publication access is required.", "forbidden");
       const { data: authData, error: authError } = await session.database.auth.getUser();
@@ -171,10 +194,11 @@ export async function PATCH(request: Request) {
       const published: Array<Record<string, unknown>> = [];
       const paths: string[] = [];
       try {
-        for (const variant of (prepared?.variants ?? []) as Array<{ role: string; path: string; mimeType: string }>) {
-          const ext = variant.mimeType === "video/mp4" ? "mp4" : "webp";
+        for (const variant of (prepared?.variants ?? []) as Array<{ role: string; path: string; mimeType: string; bucket?: string }>) {
+          const ext = variant.mimeType === "video/mp4" ? "mp4" : variant.mimeType === "application/pdf" ? "pdf" : "webp";
           const path = `media/${body.id}/v${prepared.version}/${variant.role}.${ext}`;
-          const { data: object, error: readError } = await service.storage.from("propit-media-incoming").download(variant.path);
+          const sourceBucket = typeof variant.bucket === "string" ? variant.bucket : "propit-media-incoming";
+          const { data: object, error: readError } = await service.storage.from(sourceBucket).download(variant.path);
           if (readError || !object) throw new HttpError(503, "An approved media variant is unavailable.", "media_variant_missing");
           const buffer = new Uint8Array(await object.arrayBuffer());
           const { error: copyError } = await service.storage.from("propit-public-media").upload(path, buffer, { contentType: variant.mimeType, upsert: false });

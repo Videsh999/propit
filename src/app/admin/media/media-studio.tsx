@@ -9,10 +9,11 @@ type Asset = {
   width: number | null; height: number | null; caption: string; alt_text: string; current_version: number;
   uploaded_by: string;
   review_status: string; publication_status: string; processing_status: string; checksum: string; duplicate_of: string | null;
-  created_at: string; linked_type: string | null; linked_id: string | null; latest_reason: string | null;
+  created_at: string; archived_at: string | null; published_version: number | null; room_tag: string; linked_type: string | null; linked_id: string | null; latest_reason: string | null;
   variants: { role: string; url: string; width: number | null; height: number | null; mime_type: string }[];
 };
 type Data = { records: Asset[]; stats: Record<string, number> };
+type AssetDetail = { asset: Record<string, unknown>; versions: { version: number; mimeType: string; byteSize: number; checksum: string; uploadedBy: string; createdAt: string; published: boolean; roomTag: string; caption: string; variants: { role: string; mimeType: string; width: number | null; height: number | null; publicUrl: string | null }[] }[]; reviews: { version: number; decision: string; reason: string; reviewer: string; createdAt: string }[] };
 type Options = { properties: { id: string; title: string }[]; projects: { id: string; name: string }[]; developers: { id: string; name: string }[] };
 type QueueItem = { name: string; progress: number; state: string; file: File; fields: Record<string, string> };
 
@@ -45,9 +46,11 @@ export function MediaStudio({ workspace, canReview, canPublish, canWrite }: {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [assetDetail, setAssetDetail] = useState<AssetDetail | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const activeUpload = useRef<XMLHttpRequest | null>(null);
-  const [form, setForm] = useState({ category: workspace === "documents" ? "verification_document" : "property_photo", classification: "photograph", targetType: "property", targetId: "", role: "gallery", order: "0", caption: "", altText: "", sourceReference: "", usageRights: "" });
+  const [form, setForm] = useState({ category: workspace === "documents" ? "verification_document" : "property_photo", classification: "photograph", targetType: "property", targetId: "", role: "gallery", order: "0", caption: "", altText: "", sourceReference: "", usageRights: "", replaceAssetId: "", roomTag: "" });
 
   const refresh = useCallback(async () => {
     const params = new URLSearchParams({ workspace, q: query, status, category, mimeType, project: projectFilter, developer: developerFilter, property: propertyFilter, from, to });
@@ -126,6 +129,22 @@ export function MediaStudio({ workspace, canReview, canPublish, canWrite }: {
     finally { setBusy(false); }
   }
 
+  async function toggleDetails(id: string) {
+    if (expanded === id) { setExpanded(null); setAssetDetail(null); return; }
+    setExpanded(id); setAssetDetail(null);
+    try {
+      const response = await fetch(`/api/admin/media?detail=${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Asset history is unavailable.");
+      setAssetDetail(await response.json() as AssetDetail);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Asset history is unavailable."); }
+  }
+
+  function reviewAction(asset: Asset, decision: "approve" | "request_changes" | "reject") {
+    const reason = decision === "approve" ? "" : window.prompt(decision === "reject" ? "Why should this version be rejected?" : "What needs to be corrected?");
+    if (decision !== "approve" && (!reason || reason.trim().length < 4)) return;
+    void action({ intent: "review", id: asset.id, version: asset.current_version, decision, reason: reason?.trim() ?? "" });
+  }
+
   const documents = workspace === "documents";
   const numberStat = (key: string) => indianNumber.format(data?.stats[key] ?? 0);
   return <div className="space-y-6">
@@ -138,11 +157,13 @@ export function MediaStudio({ workspace, canReview, canPublish, canWrite }: {
       <div role="button" tabIndex={0} onClick={() => fileInput.current?.click()} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") fileInput.current?.click(); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); upload(event.dataTransfer.files); }} className="mt-4 grid min-h-32 place-items-center rounded-2xl border border-dashed border-line bg-raised px-4 text-center text-sm text-muted">Drop multiple files here or choose files · up to 20 MB each</div>
       <input ref={fileInput} type="file" multiple className="sr-only" accept={documents ? "application/pdf,.pdf" : "image/jpeg,image/png,image/webp,image/avif,video/mp4,application/pdf"} onChange={event => upload(event.currentTarget.files)} />
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {!documents && <label className="grid gap-1 text-sm font-medium">Upload action<select value={form.replaceAssetId} onChange={event => { const selected = data?.records.find(asset => asset.id === event.target.value); setForm({ ...form, replaceAssetId: event.target.value, ...(selected ? { category: selected.category, classification: selected.classification, roomTag: selected.room_tag } : {}) }); }} className="min-h-11 rounded-xl border border-line bg-raised px-3"><option value="">Create a new asset</option>{(data?.records ?? []).filter(asset => asset.publication_status === "published" && (asset.mime_type.startsWith("image/") || asset.mime_type === "application/pdf") && !asset.archived_at).map(asset => <option key={asset.id} value={asset.id}>New version · {asset.original_filename} · v{asset.current_version}</option>)}</select><span className="text-xs font-normal text-muted">Published media stays visible while a replacement is reviewed.</span></label>}
         <label className="grid gap-1 text-sm font-medium">Category<select value={form.category} onChange={event => setForm({ ...form, category: event.target.value, classification: event.target.value.includes("document") ? "document" : "photograph" })} className="min-h-11 rounded-xl border border-line bg-raised px-3">{categories.filter(([key]) => documents ? key.includes("document") : !key.includes("document")).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-medium">Image classification<select value={form.classification} onChange={event => setForm({ ...form, classification: event.target.value })} className="min-h-11 rounded-xl border border-line bg-raised px-3"><option value="photograph">Genuine photograph</option><option value="developer_render">Developer render</option><option value="conceptual_illustration">Conceptual illustration</option><option value="document">Document</option><option value="video">Video</option></select></label>
         <label className="grid gap-1 text-sm font-medium">Attach to<select value={form.targetType} onChange={event => setForm({ ...form, targetType: event.target.value, targetId: "" })} className="min-h-11 rounded-xl border border-line bg-raised px-3"><option value="property">Property</option><option value="project">Project</option><option value="developer">Developer</option></select></label>
         <label className="grid gap-1 text-sm font-medium">Target<select required value={form.targetId} onChange={event => setForm({ ...form, targetId: event.target.value })} className="min-h-11 rounded-xl border border-line bg-raised px-3"><option value="">Select a {form.targetType}</option>{(form.targetType === "property" ? options.properties.map(item => ({ id: item.id, name: item.title })) : form.targetType === "project" ? options.projects : options.developers).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-medium">Caption<input value={form.caption} onChange={event => setForm({ ...form, caption: event.target.value })} maxLength={240} className="min-h-11 rounded-xl border border-line bg-raised px-3" /></label>
+        {!documents && <label className="grid gap-1 text-sm font-medium">Photo category<select value={form.roomTag} onChange={event => setForm({ ...form, roomTag: event.target.value })} className="min-h-11 rounded-xl border border-line bg-raised px-3"><option value="">Unspecified</option>{["Exterior", "Interior", "Living room", "Bedroom", "Kitchen", "Amenities", "Master plan", "Floor plan", "Construction progress", "Architectural render", "Balcony view", "Other"].map(option => <option key={option} value={option}>{option}</option>)}</select></label>}
         <label className="grid gap-1 text-sm font-medium">Alternative text<input value={form.altText} onChange={event => setForm({ ...form, altText: event.target.value })} maxLength={500} className="min-h-11 rounded-xl border border-line bg-raised px-3" /></label>
         <label className="grid gap-1 text-sm font-medium">Source<input value={form.sourceReference} onChange={event => setForm({ ...form, sourceReference: event.target.value })} maxLength={1000} className="min-h-11 rounded-xl border border-line bg-raised px-3" /></label>
         <label className="grid gap-1 text-sm font-medium">Usage rights<input value={form.usageRights} onChange={event => setForm({ ...form, usageRights: event.target.value })} maxLength={1000} className="min-h-11 rounded-xl border border-line bg-raised px-3" /></label>
@@ -170,15 +191,28 @@ export function MediaStudio({ workspace, canReview, canPublish, canWrite }: {
               <p className="mt-1 text-sm text-muted">{indianNumber.format(asset.byte_size)} bytes{asset.width && asset.height ? ` · ${asset.width} × ${asset.height}` : ""} · {dateFormat.format(new Date(asset.created_at))}</p>
               {asset.caption && <p className="mt-2 line-clamp-2 text-sm">{asset.caption}</p>}
               <p className="mt-2 text-xs text-muted">{asset.classification === "photograph" ? "Genuine photograph" : title(asset.classification)}{asset.duplicate_of ? " · Duplicate checksum warning" : ""}</p>
+              <p className="mt-1 text-xs text-muted">Version {asset.current_version}{asset.published_version ? ` · Published v${asset.published_version}` : " · Not published"}{asset.linked_type ? ` · Linked to ${title(asset.linked_type)}` : " · Not linked"}</p>
               {asset.latest_reason && <p className="mt-2 text-xs text-muted">Review: {asset.latest_reason}</p>}
+              <button type="button" onClick={() => void toggleDetails(asset.id)} aria-expanded={expanded === asset.id} className="mt-2 min-h-9 text-sm font-semibold text-accent hover:underline">{expanded === asset.id ? "Hide version and review history" : "Version and review history"}</button>
+              {expanded === asset.id && <div className="mt-3 rounded-xl border border-line bg-paper p-3 text-xs">
+                {!assetDetail ? <p>Loading history…</p> : <>
+                  <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="text-muted">Source</dt><dd>{String(assetDetail.asset.sourceReference || "Not provided")}</dd></div><div><dt className="text-muted">Usage rights</dt><dd>{String(assetDetail.asset.usageRights || "Not provided")}</dd></div><div><dt className="text-muted">Alternative text</dt><dd>{String(assetDetail.asset.altText || "Not provided")}</dd></div><div><dt className="text-muted">Photo category</dt><dd>{String(assetDetail.asset.roomTag || "Unspecified")}</dd></div><div><dt className="text-muted">Association</dt><dd>{asset.linked_type ? `${title(asset.linked_type)} · ${asset.linked_id}` : "Not associated"}</dd></div></dl>
+                  <p className="mt-3 font-semibold">Versions</p><ul className="mt-1 space-y-1">{assetDetail.versions.map(version => <li key={version.version}>v{version.version} · {title(version.mimeType)} · {version.roomTag || "Unspecified category"} · {version.caption || "No caption"} · {indianNumber.format(version.byteSize)} bytes · {version.published ? "published" : "private/review"} · SHA-256 {version.checksum.slice(0, 12)}…</li>)}</ul>
+                  <p className="mt-3 font-semibold">Review history</p><ul className="mt-1 space-y-1">{assetDetail.reviews.map((review, index) => <li key={`${review.version}-${review.createdAt}-${index}`}>v{review.version} · {title(review.decision)} · {dateFormat.format(new Date(review.createdAt))}{review.reason ? ` · ${review.reason}` : ""}</li>)}</ul>
+                </>}
+              </div>}
               {view === "list" && <div className="mt-3 flex flex-wrap gap-2">{isImage || asset.mime_type === "application/pdf" ? <a href={fileUrl} target="_blank" rel="noreferrer" className="min-h-10 rounded-lg border border-line px-3 py-2 text-sm font-medium">Private preview</a> : null}
-                {canReview && asset.review_status === "pending_review" && asset.uploaded_by !== undefined && <><button disabled={busy} onClick={() => action({ intent: "review", id: asset.id, version: asset.current_version, decision: "approve" })} className="min-h-10 rounded-lg border border-line px-3 text-sm">Approve</button><button disabled={busy} onClick={() => action({ intent: "review", id: asset.id, version: asset.current_version, decision: "request_changes", reason: "Please confirm source and usage rights." })} className="min-h-10 rounded-lg border border-line px-3 text-sm">Request changes</button></>}
-                {canPublish && asset.review_status === "approved" && asset.publication_status === "private" && <button disabled={busy} onClick={() => action({ intent: "publish", id: asset.id })} className="min-h-10 rounded-lg bg-forest px-3 text-sm font-semibold text-white">Publish approved media</button>}
+                {canReview && asset.review_status === "pending_review" && asset.uploaded_by !== undefined && <><button disabled={busy} onClick={() => reviewAction(asset, "approve")} className="min-h-10 rounded-lg border border-line px-3 text-sm">Approve</button><button disabled={busy} onClick={() => reviewAction(asset, "request_changes")} className="min-h-10 rounded-lg border border-line px-3 text-sm">Request changes</button><button disabled={busy} onClick={() => reviewAction(asset, "reject")} className="min-h-10 rounded-lg border border-line px-3 text-sm">Reject</button></>}
+                {canPublish && asset.review_status === "approved" && asset.current_version !== asset.published_version && <button disabled={busy} onClick={() => action({ intent: "publish", id: asset.id })} className="min-h-10 rounded-lg bg-forest px-3 text-sm font-semibold text-white">Publish approved version</button>}
+                {canReview && asset.archived_at && <button disabled={busy} onClick={() => { const reason = window.prompt("Why should this asset be restored?"); if (reason && reason.trim().length >= 4) void action({ intent: "restore", id: asset.id, reason: reason.trim() }); }} className="min-h-10 rounded-lg border border-line px-3 text-sm">Restore</button>}
+                {canReview && !asset.archived_at && asset.publication_status !== "published" && <button disabled={busy} onClick={() => { const reason = window.prompt("Why should this asset be archived?"); if (reason && reason.trim().length >= 4) void action({ intent: "archive", id: asset.id, reason: reason.trim() }); }} className="min-h-10 rounded-lg border border-line px-3 text-sm">Archive</button>}
               </div>}
             </div>
             {view === "grid" && <div className="flex flex-wrap gap-2 border-t border-line p-3">{isImage || asset.mime_type === "application/pdf" ? <a href={fileUrl} target="_blank" rel="noreferrer" className="min-h-10 rounded-lg border border-line bg-paper px-3 py-2 text-sm font-medium">Private preview</a> : null}
-              {canReview && asset.review_status === "pending_review" && <><button disabled={busy} onClick={() => action({ intent: "review", id: asset.id, version: asset.current_version, decision: "approve" })} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Approve</button><button disabled={busy} onClick={() => action({ intent: "review", id: asset.id, version: asset.current_version, decision: "request_changes", reason: "Please confirm source and usage rights." })} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Request changes</button></>}
-              {canPublish && asset.review_status === "approved" && asset.publication_status === "private" && <button disabled={busy} onClick={() => action({ intent: "publish", id: asset.id })} className="min-h-10 rounded-lg bg-forest px-3 text-sm font-semibold text-white">Publish</button>}
+              {canReview && asset.review_status === "pending_review" && <><button disabled={busy} onClick={() => reviewAction(asset, "approve")} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Approve</button><button disabled={busy} onClick={() => reviewAction(asset, "request_changes")} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Request changes</button><button disabled={busy} onClick={() => reviewAction(asset, "reject")} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Reject</button></>}
+              {canPublish && asset.review_status === "approved" && asset.current_version !== asset.published_version && <button disabled={busy} onClick={() => action({ intent: "publish", id: asset.id })} className="min-h-10 rounded-lg bg-forest px-3 text-sm font-semibold text-white">Publish version</button>}
+              {canReview && asset.archived_at && <button disabled={busy} onClick={() => { const reason = window.prompt("Why should this asset be restored?"); if (reason && reason.trim().length >= 4) void action({ intent: "restore", id: asset.id, reason: reason.trim() }); }} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Restore</button>}
+              {canReview && !asset.archived_at && asset.publication_status !== "published" && <button disabled={busy} onClick={() => { const reason = window.prompt("Why should this asset be archived?"); if (reason && reason.trim().length >= 4) void action({ intent: "archive", id: asset.id, reason: reason.trim() }); }} className="min-h-10 rounded-lg border border-line bg-paper px-3 text-sm">Archive</button>}
             </div>}
           </li>;
         })}

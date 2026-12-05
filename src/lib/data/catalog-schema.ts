@@ -53,7 +53,7 @@ export const catalogSchema = z.object({
     facing: text, furnishing: z.enum(["unfurnished", "semi_furnished", "fully_furnished"]), ageYears: amount, possession: possessionSchema, availabilityDate: text,
     amenities: strings, images: z.array(z.object({ url, roomTag: text, caption: text.optional(), alt: text.optional(),
       width: count.optional(), height: count.optional(), classification: z.enum(["photograph", "developer_render", "conceptual_illustration"]).optional(),
-      assetId: id.optional(), version: count.optional() })).min(1).max(100), description: text,
+      assetId: id.optional(), version: count.optional() })).min(0).max(100), description: text,
     isVerified: z.boolean(), reraNumber: text.nullable(), dataQuality: quality, viewCount: count, createdAt: z.string().datetime(),
   })).max(20_000),
   pois: z.array(z.object({ id, cityId: id, name: text, category: poiCategorySchema, subcategory: text, location: latLngSchema, rating: z.number().min(0).max(5).nullable(), verified: z.boolean() })).max(20_000),
